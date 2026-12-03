@@ -1,0 +1,97 @@
+<idea-plugin>
+    <id>de.ftpstudio</id>
+    <name>FTP Deploy</name>
+    <description><![CDATA[
+<p>Deploy website files directly from your IDE using FTP, FTPS, SFTP or WebDAV.</p>
+<p>FTP Deploy maps local folders to server destinations so you can publish individual files, upload directory trees, or compare a selected folder before sending changes.</p>
+<h3>Deploy using folder mappings</h3>
+<ul><li>Manage multiple server profiles and test connections.</li><li>Map local source folders to destinations relative to a server root.</li><li>Upload files and folders recursively, create missing destination directories, and configure excluded paths.</li><li>Optionally upload mapped files after saving.</li></ul>
+<h3>Review changes before uploading</h3>
+<p>Select a local folder in the project view and use Find Action to run <b>Sync Check - Upload Changed Files...</b>. The comparison covers only that folder and its subfolders. Existing remote files are read and compared using SHA-256, including changes that keep the same file size.</p>
+<ul><li>Green rows indicate new files; blue rows indicate changed content.</li><li>Use checkboxes to select individual files, select all, or select none.</li><li>Files that cannot be read for comparison are marked separately.</li><li>Start the transfer with <b>Upload selected</b>.</li></ul>
+<h3>See where files went</h3>
+<p>After upload, destination existence and file size are checked against the local byte count. The summary lists local paths, server destinations and verified sizes. This post-upload check verifies path and size, not a byte-for-byte content match.</p>
+<h3>Additional tools</h3>
+<ul><li>Browse remote directories and download individual files.</li><li>Run a one-way directory upload or download.</li><li>Switch active profiles from the status-bar menu.</li><li>Store profile passwords in the IDE PasswordSafe.</li></ul>
+<h3>Before you start</h3>
+<p>Configure a server under <b>Settings &gt; Tools &gt; FTP Deploy</b> and add a local folder mapping. The server root must already exist. Uploads overwrite existing destination files. Sync Check reads remote file contents and requires read access; large folders take longer to compare. Remote-only files are not deleted.</p>
+<p>SFTP connections use your known-hosts configuration. A remote interpreter, conflict merging and working Web URL actions are not included.</p>
+    ]]></description>
+    <change-notes><![CDATA[
+<h3>0.3.17</h3>
+<ul>
+<li>Show deployment status colors for files and folders: normal theme foreground when up to date, orange for missing or unverified files, blue for differences, and red for failed uploads.</li>
+<li>Check mapped files against the server in the background on project startup, after applying deployment settings, and when switching profiles.</li>
+<li>Group context-menu commands under FTP Deploy. Upload Changed Files supports files, folders and multiple selections; Sync Check remains available through Find Action.</li>
+<li>Show upload status, destinations and recorded upload or comparison times, and allow deployment colors to be customized.</li>
+</ul>
+    ]]></change-notes>
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceImplementation="de.ftpdeploy.FtpSettings" />
+        <applicationService serviceImplementation="de.ftpdeploy.DeploymentFileState" />
+        <applicationService serviceImplementation="de.ftpdeploy.DeploymentServerCheck" />
+        <postStartupActivity implementation="de.ftpdeploy.DeploymentStartupCheck" />
+        <notificationGroup id="FTP Deploy Checks" displayType="BALLOON" />
+        <projectViewNodeDecorator implementation="de.ftpdeploy.DeploymentNodeDecorator" />
+        <applicationConfigurable parentId="de.ftpstudio.settings" instance="de.ftpdeploy.DeploymentAppearanceConfigurable"
+            id="de.ftpstudio.colors" displayName="FTP Deploy Colors" />
+        <applicationService serviceImplementation="de.ftpdeploy.FtpConnectionState" />
+        <statusBarWidgetFactory id="FtpDeployConnectionStatus" implementation="de.ftpdeploy.FtpStatusWidgetFactory" />
+        <applicationConfigurable
+                parentId="tools"
+                instance="de.ftpdeploy.FtpSettingsConfigurable"
+                id="de.ftpstudio.settings"
+                displayName="FTP Deploy" />
+    </extensions>
+
+    <applicationListeners>
+        <listener class="de.ftpdeploy.AutoUploadListener" topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener" />
+    </applicationListeners>
+
+    <actions>
+        <action id="de.ftpstudio.UploadChangedFilesAction" class="de.ftpdeploy.UploadChangedFilesAction"
+            text="Upload Changed Files" description="Upload only pending files from the selected files or folders, recursively including subfolders">
+        </action>
+        <action id="de.ftpstudio.ShowUploadStatusAction" class="de.ftpdeploy.ShowUploadStatusAction"
+            text="Show Upload Status" description="Show deployment status, last upload or comparison and destination">
+        </action>
+        <action id="de.ftpstudio.MappingSyncAction"
+                class="de.ftpdeploy.MappingSyncAction"
+                text="Sync Check - Upload Changed Files..."
+                description="Compare only the selected local folder recursively and upload selected content differences">
+        </action>
+        <action id="de.ftpstudio.UploadFileAction"
+                class="de.ftpdeploy.UploadFileAction"
+                text="Upload to FTP"
+                description="Upload the selected file to the configured FTP server">
+        </action>
+        <action id="de.ftpstudio.DownloadRemoteAction"
+                class="de.ftpdeploy.DownloadRemoteAction"
+                text="Download from Deployment Server…"
+                description="Download a remote file from the active deployment server">
+            <add-to-group group-id="ToolsMenu" anchor="last" />
+        </action>
+        <action id="de.ftpstudio.RemoteBrowserAction"
+                class="de.ftpdeploy.RemoteBrowserAction"
+                text="Browse Deployment Server…"
+                description="Browse files on the deployment server">
+            <add-to-group group-id="ToolsMenu" anchor="last" />
+        </action>
+        <action id="de.ftpstudio.SynchronizeAction"
+                class="de.ftpdeploy.SynchronizeAction"
+                text="Synchronize with Deployment Server…"
+                description="Upload or download a directory tree">
+            <add-to-group group-id="ToolsMenu" anchor="last" />
+        </action>
+        <group id="de.ftpstudio.DeploymentPopupMenu" text="FTP Deploy" popup="true">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last" />
+            <add-to-group group-id="EditorPopupMenu" anchor="last" />
+            <reference ref="de.ftpstudio.UploadFileAction" />
+            <reference ref="de.ftpstudio.UploadChangedFilesAction" />
+            <separator />
+            <reference ref="de.ftpstudio.ShowUploadStatusAction" />
+        </group>
+    </actions>
+</idea-plugin>

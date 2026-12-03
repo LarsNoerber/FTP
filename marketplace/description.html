@@ -1,0 +1,14 @@
+<p>Deploy website files directly from your IDE using FTP, FTPS, SFTP or WebDAV.</p>
+<p>FTP Deploy maps local folders to server destinations so you can publish individual files, upload directory trees, or compare a selected folder before sending changes.</p>
+<h3>Deploy using folder mappings</h3>
+<ul><li>Manage multiple server profiles and test connections.</li><li>Map local source folders to destinations relative to a server root.</li><li>Upload files and folders recursively, create missing destination directories, and configure excluded paths.</li><li>Optionally upload mapped files after saving.</li></ul>
+<h3>Review changes before uploading</h3>
+<p>Select a local folder in the project view and use Find Action to run <b>Sync Check - Upload Changed Files...</b>. The comparison covers only that folder and its subfolders. Existing remote files are read and compared using SHA-256, including changes that keep the same file size.</p>
+<ul><li>Green rows indicate new files; blue rows indicate changed content.</li><li>Use checkboxes to select individual files, select all, or select none.</li><li>Files that cannot be read for comparison are marked separately.</li><li>Start the transfer with <b>Upload selected</b>.</li></ul>
+<h3>See where files went</h3>
+<p>After upload, destination existence and file size are checked against the local byte count. The summary lists local paths, server destinations and verified sizes. This post-upload check verifies path and size, not a byte-for-byte content match.</p>
+<h3>Additional tools</h3>
+<ul><li>Browse remote directories and download individual files.</li><li>Run a one-way directory upload or download.</li><li>Switch active profiles from the status-bar menu.</li><li>Store profile passwords in the IDE PasswordSafe.</li></ul>
+<h3>Before you start</h3>
+<p>Configure a server under <b>Settings &gt; Tools &gt; FTP Deploy</b> and add a local folder mapping. The server root must already exist. Uploads overwrite existing destination files. Sync Check reads remote file contents and requires read access; large folders take longer to compare. Remote-only files are not deleted.</p>
+<p>SFTP connections use your known-hosts configuration. A remote interpreter, conflict merging and working Web URL actions are not included.</p>

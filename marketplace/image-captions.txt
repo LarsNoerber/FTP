@@ -1,0 +1,5 @@
+01-folder-mappings.png ? Folder mappings preserve subfolder paths and create missing server directories. Informational diagram, not a UI screenshot.
+02-sync-check.png ? Recursively compare the selected folder and choose new or changed files for upload. Informational diagram, not a UI screenshot.
+03-upload-verification.png ? After upload, verify destination existence and file size and review the transfer summary. Informational diagram, not a UI screenshot.
+
+All three PNG images use 1280 x 800 pixels. They contain illustrative paths, no actual account details, and do not claim to show live UI screenshots.
