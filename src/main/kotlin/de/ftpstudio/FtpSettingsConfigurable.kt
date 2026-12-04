@@ -7,7 +7,6 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.application.invokeLater
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBTextField
-import org.apache.commons.net.ftp.FTPClient
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.GridLayout
@@ -345,6 +344,10 @@ class FtpSettingsConfigurable : Configurable {
     }
 
     private fun testConnection() {
+        if (!FtpSettings.instance.isDeploymentEnabled()) {
+            Messages.showInfoMessage(root, "FTP Deploy is disabled. Enable it from the status-bar menu before testing a connection.", "FTP Deploy")
+            return
+        }
         saveFields()
         val profile = profiles[selected].copy()
         val secret = secrets[profile.id].orEmpty()
@@ -379,6 +382,17 @@ class FtpSettingsConfigurable : Configurable {
         saveFields()
         require(profiles.all { it.port in 1..65535 }) { "Port must be between 1 and 65535." }
         val settings = FtpSettings.instance
+        val updatedActiveProfile = profiles[selected]
+        val previousActiveProfile = settings.state.profiles.firstOrNull { it.id == settings.state.selectedProfileId }
+        val connectionChanged = previousActiveProfile == null ||
+            settings.state.selectedProfileId != updatedActiveProfile.id ||
+            previousActiveProfile.protocol != updatedActiveProfile.protocol ||
+            previousActiveProfile.host != updatedActiveProfile.host ||
+            previousActiveProfile.port != updatedActiveProfile.port ||
+            previousActiveProfile.username != updatedActiveProfile.username ||
+            previousActiveProfile.anonymous != updatedActiveProfile.anonymous ||
+            previousActiveProfile.rootPath != updatedActiveProfile.rootPath ||
+            settings.password(previousActiveProfile).orEmpty() != secrets[updatedActiveProfile.id].orEmpty()
         settings.state.profiles = profiles.map { it.copy(mappings = it.mappings.map { m -> m.copy() }.toMutableList(), excludedPaths = it.excludedPaths.toMutableList()) }.toMutableList()
         settings.state.selectedProfileId = profiles[selected].id
         DeploymentFileState.refresh()
@@ -386,6 +400,13 @@ class FtpSettingsConfigurable : Configurable {
         baseline = copyProfiles()
         baselineSelected = settings.state.selectedProfileId
         DeploymentServerCheck.settingsChanged()
+        if (connectionChanged) {
+            val profile = settings.ensureProfile().copy()
+            FtpConnectionState.instance.setConnected(false)
+            if (settings.isDeploymentEnabled() && profile.host.isNotBlank()) {
+                FtpConnectionState.instance.checkProfile(null, profile)
+            }
+        }
     }
     override fun reset() {
         profiles.clear(); profiles.addAll(copyProfiles())

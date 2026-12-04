@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "de.ftpstudio"
-version = "26.12.001"
+version = "26.12.019"
 
 dependencies {
     // Android Studio is based on the IntelliJ Platform. Compile against its 2025.3 baseline.

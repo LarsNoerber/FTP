@@ -1,3 +1,5 @@
+﻿@file:Suppress("PackageDirectoryMismatch")
+
 package de.ftpdeploy
 
 import com.intellij.openapi.actionSystem.AnAction
@@ -5,21 +7,23 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.ui.Messages
-import net.schmizz.sshj.SSHClient
-import org.apache.commons.net.ftp.FTPSClient
-import org.apache.commons.net.ftp.FTPClient
-import java.util.Base64
 
-class RemoteBrowserAction : AnAction("Browse Deployment Server…") {
+class RemoteBrowserAction : AnAction("Browse Deployment Server...") {
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabled = FtpSettings.instance.isDeploymentEnabled()
+    }
+
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
+        if (!FtpSettings.instance.isDeploymentEnabled()) return
         val profile = FtpSettings.instance.ensureProfile().copy()
-        val password = FtpSettings.instance.password() ?: ""
         object : Task.Backgroundable(project, "Reading ${profile.name}", true) {
             override fun run(indicator: ProgressIndicator) {
                 try {
+                    val password = FtpSettings.instance.password(profile) ?: ""
                     var path = profile.rootPath.ifBlank { "/" }
                     while (!indicator.isCanceled) {
+                        FtpSettings.instance.requireDeploymentEnabled()
                         val entries = list(profile, password, path)
                         val names = listOf("../") + entries.map { if (it.directory) "${it.name}/" else it.name }
                         val choice = onEdt {
@@ -56,31 +60,25 @@ class RemoteBrowserAction : AnAction("Browse Deployment Server…") {
         return task.get()
     }
 
-    internal fun list(profile: FtpSettings.Profile, password: String, path: String): List<Entry> = when (profile.protocol) {
-        "SFTP" -> {
-            val ssh = SSHClient()
-            try { ssh.loadKnownHosts(); ssh.connectTimeout = 10_000; ssh.timeout = 10_000; ssh.connect(profile.host, profile.port); ssh.authPassword(if (profile.anonymous) "anonymous" else profile.username, password)
-                ssh.newSFTPClient().use { sftp -> sftp.ls(path).filter { it.name != "." && it.name != ".." }.map { Entry(it.name, it.isDirectory) } }
-            } finally { ssh.disconnect() }
-        }
-        "WebDAV" -> webDavList(profile, password, path)
-        else -> {
-            val ftp: FTPClient = if (profile.protocol == "FTPS") FTPSClient(false) else FTPClient()
-            try { ftp.connectTimeout = 10_000; ftp.defaultTimeout = 10_000; ftp.dataTimeout = java.time.Duration.ofSeconds(10); ftp.connect(profile.host, profile.port); check(ftp.login(if (profile.anonymous) "anonymous" else profile.username, if (profile.anonymous) "" else password))
-                if (ftp is FTPSClient) { ftp.execPBSZ(0); ftp.execPROT("P") }; ftp.enterLocalPassiveMode(); check(ftp.changeWorkingDirectory(profile.rootPath))
+    internal fun list(profile: FtpSettings.Profile, password: String, path: String): List<Entry> {
+        FtpSettings.instance.requireDeploymentEnabled()
+        return when (profile.protocol) {
+            "SFTP" -> RemoteSupport.withSftp(profile, password, 10_000) { sftp ->
+                sftp.ls(path).filter { it.name != "." && it.name != ".." }.map { Entry(it.name, it.isDirectory) }
+            }
+            "WebDAV" -> webDavList(profile, password, path)
+            else -> RemoteSupport.withFtp(profile, password) { ftp ->
                 val relative = path.removePrefix(profile.rootPath).trimStart('/').ifBlank { "." }
                 ftp.listFiles(relative).filter { it.name != "." && it.name != ".." }.map { Entry(it.name, it.isDirectory) }
-            } finally { if (ftp.isConnected) try { ftp.logout(); ftp.disconnect() } catch (_: Exception) { } }
+            }
         }
     }
-
+    @Suppress("HttpUrlsUsage")
     private fun webDavList(profile: FtpSettings.Profile, password: String, path: String): List<Entry> {
-        val configured = profile.webServerUrl.ifBlank { profile.host }
-        val base = (if (configured.startsWith("http")) configured else "https://$configured").trimEnd('/') + "/" + profile.rootPath.trim('/')
-        val auth = Base64.getEncoder().encodeToString("${profile.username}:$password".toByteArray())
+        val base = RemoteSupport.webDavBase(profile)
         val relative = path.removePrefix(profile.rootPath).trimStart('/')
         val uri = java.net.URI.create(base.trimEnd('/') + "/" + relative)
-        val req = java.net.http.HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofSeconds(15)).header("Authorization", "Basic $auth").header("Depth", "1")
+        val req = java.net.http.HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofSeconds(15)).header("Authorization", RemoteSupport.basicAuth(profile, password)).header("Depth", "1")
             .method("PROPFIND", java.net.http.HttpRequest.BodyPublishers.noBody()).build()
         val res = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build().send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
         check(res.statusCode() in 200..299) { "WebDAV listing failed: HTTP ${res.statusCode()}" }

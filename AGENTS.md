@@ -44,3 +44,10 @@ supported features, compatibility, and local build commands before changing thos
   workflow.
 - Do not add or run tests unless requested. Report the checks actually performed and any unresolved limitations.
 - Update `README.md` when user-visible features, installation steps, supported protocols, or build instructions change.
+
+## Release versioning
+
+- Use `YY.MM.BBB` for plugin release versions, where `YY` is the two-digit year, `MM` is the two-digit release month, and `BBB` is a three-digit build number.
+- Start each new calendar month at build `001`; increment the build number for every subsequent release in that same month. Do not reset it until the next month.
+- For example, the first December 2026 release is `26.12.001`, followed by `26.12.002` and so on. The next month's first release is `27.01.001`.
+- Keep `build.gradle.kts`, `marketplace/listing.txt`, `marketplace/change-notes.html`, the plugin descriptor change notes, and the README artifact path/release heading in sync. After building, update `marketplace/build-status.txt` with the actual artifact name and checksum.

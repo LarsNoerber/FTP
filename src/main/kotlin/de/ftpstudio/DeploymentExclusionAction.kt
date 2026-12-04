@@ -32,8 +32,8 @@ open class DeploymentExclusionAction(private val include: Boolean = false) : AnA
                 profile.excludedPaths.add(file.path.replace('\\', '/'))
             }
         }
-        DeploymentFileState.refresh()
-        if (include) DeploymentServerCheck.settingsChanged()
+        DeploymentFileState.refresh(files)
+        if (include) DeploymentServerCheck.settingsChanged(project)
         if (include && files.any { FtpUploader.isExcluded(it, profile) }) Messages.showInfoMessage(project,
             "Some selected items are still excluded by a parent folder or a shared name rule. Include the parent folder or edit Settings > Tools > FTP Deploy > Excluded Paths.",
             "Deployment Exclusions")

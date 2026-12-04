@@ -22,6 +22,7 @@ class FtpSettings : PersistentStateComponent<FtpSettings.State> {
     )
     data class State(
         var profiles: MutableList<Profile> = mutableListOf(), var selectedProfileId: String = "",
+        var deploymentEnabled: Boolean = true,
         // Legacy fields kept so settings written by versions 0.1.0 and earlier can be migrated.
         var name: String = "", var host: String = "", var port: Int = 21,
         var username: String = "", var remoteDirectory: String = "/"
@@ -66,6 +67,10 @@ class FtpSettings : PersistentStateComponent<FtpSettings.State> {
         if (state.profiles.isEmpty()) state.profiles.add(Profile())
         if (state.selectedProfileId.isBlank() || state.profiles.none { it.id == state.selectedProfileId }) state.selectedProfileId = state.profiles.first().id
         return state.profiles.first { it.id == state.selectedProfileId }
+    }
+    fun isDeploymentEnabled(): Boolean = state.deploymentEnabled
+    fun requireDeploymentEnabled() {
+        check(state.deploymentEnabled) { "FTP Deploy is disabled. Enable it from the status-bar menu to use deployment features." }
     }
     fun password(profile: Profile = ensureProfile()): String? = PasswordSafe.instance.getPassword(credentials(profile))
     fun setPassword(profile: Profile, value: String) = PasswordSafe.instance.set(credentials(profile), Credentials(profile.username, value))

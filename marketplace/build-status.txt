@@ -1,9 +1,12 @@
-﻿Release: 26.12.001
-Build command: .\gradlew.bat buildPlugin --console=plain
+Build: 26.12.019
+Build command: .\gradlew.bat buildPlugin
 Result: BUILD SUCCESSFUL
-Artifact: build/distributions/ftp-deploy-plugin-26.12.001.zip
-Package inspection: ZIP integrity confirmed; descriptor version 26.12.001; both Neon Gate theme icons are present.
+Artifact: build/distributions/ftp-deploy-plugin-26.12.019.zip
+Package inspection: ZIP integrity and packaged plugin ID/version verified; Kotlin compilation passed.
+Documentation: Guide, privacy policy and Marketplace/plugin descriptions updated.
+Cleanup: Removed unused imports, obsolete timestamp tracking and outdated menu documentation.
 Automated tests: not run (not requested).
-Plugin Verifier and live UI: not run.
-Marketplace upload and acceptance: not performed.
-SHA-256: 537c391c0ca54b5bdce716891f63da66ff6604caea991876a112851d92731f56
+Plugin Verifier and live UI: not run by the agent; user reported the UI working before this release.
+Build warnings: headless IDE environment/shutdown warnings (including missing WSL) and Gradle deprecations.
+Publication: GitHub release requested; Marketplace publication is separate.
+SHA-256: 915EF61186C93D374234A756EF8783CCD222E796ED130A889A4F8781FB8845FC

@@ -1,3 +1,5 @@
+@file:Suppress("PackageDirectoryMismatch")
+
 package de.ftpdeploy
 
 import com.intellij.openapi.actionSystem.AnAction
@@ -30,11 +32,12 @@ class MappingSyncAction : AnAction(), DumbAware {
         val state = FtpSettings.instance.state
         val profile = state.profiles.firstOrNull { it.id == state.selectedProfileId }
         val folder = selectedFolder(e)
-        e.presentation.isEnabled = e.project != null && profile != null && folder != null &&
+        e.presentation.isEnabled = FtpSettings.instance.isDeploymentEnabled() && e.project != null && profile != null && folder != null &&
             FtpUploader.matchingMapping(folder, profile) != null && !FtpUploader.isExcluded(folder, profile)
     }
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
+        if (!FtpSettings.instance.isDeploymentEnabled()) return
         val folder = selectedFolder(e) ?: run {
             Messages.showInfoMessage(project, "Select exactly one local folder in the project view.", "Sync Check")
             return
@@ -52,10 +55,10 @@ class MappingSyncAction : AnAction(), DumbAware {
             return
         }
         FileDocumentManager.getInstance().saveAllDocuments()
-        val password = FtpSettings.instance.password(original).orEmpty()
         object : Task.Backgroundable(project, "Comparing ${folder.name} with ${profile.name}", true) {
             override fun run(indicator: ProgressIndicator) {
                 try {
+                    val password = FtpSettings.instance.password(profile).orEmpty()
                     indicator.checkCanceled()
                     require(folder.isValid) { "The selected folder no longer exists: ${folder.path}" }
                     folder.refresh(false, true)
@@ -64,6 +67,7 @@ class MappingSyncAction : AnAction(), DumbAware {
                     val targets = files.map { FtpUploader.targetPath(it, profile) }
                     require(targets.distinct().size == targets.size) { "Several local files map to the same server destination. Correct the mappings first." }
                     val differences = MappingComparator.compare(files, profile, password, indicator)
+                    FtpSettings.instance.requireDeploymentEnabled()
                     indicator.checkCanceled()
                     com.intellij.openapi.application.invokeLater {
                         if (project.isDisposed) return@invokeLater
@@ -109,7 +113,7 @@ private class SyncPreview(project: Project, private val rows: List<MappingCompar
         override fun getRowCount() = rows.size
         override fun getColumnCount() = 4
         override fun getColumnName(column: Int) = arrayOf("Upload", "Status", "Local file", "Server destination")[column]
-        override fun getColumnClass(column: Int): Class<*> = if (column == 0) java.lang.Boolean::class.java else String::class.java
+        override fun getColumnClass(column: Int): Class<*> = if (column == 0) Boolean::class.javaObjectType else String::class.java
         override fun isCellEditable(row: Int, column: Int) = column == 0
         override fun getValueAt(row: Int, column: Int): Any = when (column) {
             0 -> selected[row]; 1 -> rows[row].status; 2 -> rows[row].file.path; else -> rows[row].target
@@ -119,7 +123,7 @@ private class SyncPreview(project: Project, private val rows: List<MappingCompar
             isOKActionEnabled = selected.any { it }
         }
     }
-    init { title = "Sync Check - ${rows.size} Differences"; setOKButtonText("Upload selected"); init(); isOKActionEnabled = selected.any { it } }
+    init { title = "Sync Check - ${rows.size} Differences"; setOKButtonText("Upload Selected"); init(); isOKActionEnabled = selected.any { it } }
     override fun createCenterPanel(): JComponent = JPanel(BorderLayout(0, 10)).apply {
         add(JPanel(java.awt.GridLayout(0, 1, 0, 6)).apply {
             add(JLabel("Selected folder: $folderPath"))

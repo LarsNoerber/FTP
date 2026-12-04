@@ -15,7 +15,9 @@ FTP Deploy lets you move project files between Android Studio and an FTP, FTPS, 
 4. Choose **Test Connection** to check authentication and access to the configured root.
 5. Click **Apply** to save the profile.
 
-The status-bar **FTP** indicator at the bottom of the IDE opens a menu for selecting the active profile. The indicator shows whether the active profile was last connected successfully.
+The compact **FTP** indicator at the bottom of the IDE opens the deployment menu. Hover over it for the active profile name and connection status. The profile uses a selection circle; clicking the active profile keeps the popup open without starting another check. Selecting a different profile switches the target and starts connection and mapped-file checks while deployment is enabled.
+
+The connection indicator is green after a successful connection, amber during a connection check, red when offline or a check fails, and gray when deployment is disabled. A successful check is a snapshot, not a continuously open connection. Failure tooltips show categories such as login failure or timeout without exposing raw server responses.
 
 ## 2. Add folder mappings
 
@@ -47,7 +49,9 @@ Choose **FTP Deploy > Upload Changed Files** to upload only pending files within
 
 Choose **Upload All Changed Files** in the project/editor context menu or the FTP status-bar menu. This scans the available local folders configured in the active profile and uploads all locally new, changed, or failed files. Excluded files and folders are skipped. Editor documents are saved first, and the regular upload summary appears when the transfer finishes.
 
-This command also uses local file status; it is not a remote comparison. To check for server content differences, use Sync Check below.
+In the status-bar menu, the command includes a count such as **Upload All Changed Files (12)**. It counts locally new, changed and failed files in the background, respects exclusions, counts overlapping files once, and includes unsaved editor changes. The count refreshes while the menu is open. An ellipsis means calculation is pending; a question mark means it failed. The upload action checks the files again when invoked.
+
+This command uses local file status. To check for server content differences, use Resync or Sync Check below.
 
 ### Upload after saving
 
@@ -61,7 +65,13 @@ FTP Deploy reads existing remote files and compares SHA-256 hashes, so it can de
 
 Sync Check is a snapshot. Local or remote files can change after the preview and before the upload. A concurrent local edit remains marked as pending when detected.
 
-The plugin also performs an automatic background server comparison when a project opens and after deployment settings are applied. These checks do not upload, download into the project, or delete files; they read remote content to calculate comparisons. Use the status-bar switch below to stop new comparisons and deployment requests.
+The plugin also performs an automatic background server comparison when a project opens, after deployment settings are applied, when the active profile changes, or when deployment is enabled again. These checks do not upload, download into the project, or delete files; they read remote content to calculate comparisons. Use the status-bar switch below to stop new comparisons and deployment requests.
+
+### Resync all mapped folders
+
+Choose **Resync** in the status-bar menu's **ACTIONS** section, directly below **Upload All Changed Files**. It checks the active profile connection and compares mapped, non-excluded local files with the server to refresh deployment colors. Resync reads remote contents as needed for comparison; it does not upload changes, write downloads into the project, or delete files.
+
+While a connection check or comparison is running, the row shows **Resync running?** with an animated indicator and is disabled to prevent duplicate manual requests. The comparison runs in a cancellable background task. Resync requires deployment to be enabled and an available local mapping folder. Use the separate Sync Check command when you want a preview and a choice of files to upload.
 
 ## 6. Read deployment status in the project tree
 
@@ -89,9 +99,9 @@ These actions use the active profile. Uploads overwrite corresponding remote fil
 
 ## 8. Pause deployment connections
 
-Click the **FTP** status-bar indicator and clear **Enable FTP Deploy**. The label changes to **FTP off**. While disabled, automatic server checks are discarded and new connection tests, uploads, downloads, browsing, and synchronization are blocked. The setting persists across IDE restarts. A network request already in progress may finish before it stops.
+Click the **FTP** status-bar indicator and click **FTP Deploy: ON** to turn deployment off. The label changes to **FTP off**. While disabled, automatic server checks are discarded and new connection tests, uploads, downloads, browsing, and synchronization are blocked. The setting persists across IDE restarts. A network request already in progress may finish before it stops.
 
-Select **Enable FTP Deploy** in the same menu to resume server checks and deployment actions.
+Click **FTP Deploy: OFF** in the same menu to resume server checks and deployment actions. The full row is clickable. **Deployment Settings...** opens the plugin settings.
 
 ## 9. Choose a protocol
 

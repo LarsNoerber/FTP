@@ -1,11 +1,13 @@
 Name: FTP Deploy
-Version: 26.12.001
-Short description: Upload website files with folder mappings and review content changes before deployment.
+Version: 26.12.019
+Short description: Deploy mapped files with FTP, FTPS, SFTP or WebDAV; upload changes and review server differences.
 Suggested category: Deployment
 Suggested tags, if offered: FTP, SFTP, WebDAV, Deployment
 Primary language: English
 Vendor: LarsNoerber
 Support website: https://github.com/LarsNoerber/FTP/issues
+User guide: https://larsnoerber.github.io/FTP/guide.html
+Privacy policy: https://larsnoerber.github.io/FTP/privacy-policy.html
 License: MIT for FTP Deploy project code; third-party dependencies retain their own licenses.
 Pricing: Free.
 

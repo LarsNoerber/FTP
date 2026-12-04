@@ -10,13 +10,15 @@ Run the Gradle task `buildPlugin`, or from PowerShell:
 .\gradlew.bat buildPlugin
 ```
 
-The installable plugin ZIP is written to `build/distributions/ftp-deploy-plugin-26.12.001.zip`. Published builds are available on the [GitHub Releases page](https://github.com/LarsNoerber/FTP/releases).
+The installable plugin ZIP is written to `build/distributions/ftp-deploy-plugin-26.12.019.zip`. Published builds are available on the [GitHub Releases page](https://github.com/LarsNoerber/FTP/releases).
 
 ## Install for a local test
 
 In Android Studio, open **Settings → Plugins → ⚙ → Install Plugin from Disk…**, select the ZIP above, and restart Android Studio. The build targets the IntelliJ Platform 2025.3 baseline and declares compatibility with platform builds 251 through 263.
 
-The plugin currently provides FTP, FTPS, SFTP and WebDAV profiles; connection testing; mappings and excluded paths; remote directory selection for mapping deployment paths; recursive file/folder upload; optional upload on save; transfer progress and status-bar indicator; a remote directory browser; remote file download; and directory synchronization in either upload or download direction. Synchronization is a selected one-way pass; automatic conflict detection and merge decisions are not implemented.
+The plugin currently provides FTP, FTPS, SFTP and WebDAV profiles; connection testing; mappings and excluded paths; remote directory selection for mapping deployment paths; recursive file/folder upload; optional upload on save; upload of pending files across all mapped folders; transfer progress and status-bar indicator; a remote directory browser; remote file download; and directory synchronization in either upload or download direction. Use the status-bar menu to disable FTP Deploy and pause server checks and deployment actions. Synchronization is a selected one-way pass; automatic conflict detection and merge decisions are not implemented.
+
+For setup and step-by-step explanations of upload modes, Sync Check, status colors, exclusions, and server tools, see the [FTP Deploy User Guide](https://larsnoerber.github.io/FTP/guide.html).
 
 ## Changes in 0.3.12
 
@@ -53,7 +55,7 @@ Uploads are counted as successful only after verifying that the destination file
 
 Select exactly one local folder in the project view, then use **Find Action** (Ctrl+Shift+A) to run **Sync Check - Upload Changed Files...**. Only this folder and its files/subfolders are compared. There is no separate mapping-folder chooser. The comparison respects exclusions and uses the most specific configured mapping for each file. Every compared file must have a matching mapping. The preview displays the selected folder path. The action is disabled for files or multiple selected folders.
 
-Existing remote files are read and compared with SHA-256, so changes of equal file size are detected. This requires remote read permissions and downloads file contents during comparison. SFTP and WebDAV use temporary files that are removed after comparison. Comparison runs in the background and can be canceled.
+Existing remote files are read and compared with SHA-256, so changes of equal file size are detected. This requires remote read permissions and downloads file contents during comparison. SFTP uses temporary files that are removed after comparison; FTP/FTPS and WebDAV stream remote contents for hashing. Comparison runs in the background and can be canceled.
 
 The preview shows new files in green and changed content in blue, with text statuses and upload checkboxes. Select all, select none, or choose individual files; **Upload selected** uploads only that selection and uses the existing destination/size verification and summary. Server-only files are not deleted. The comparison is a snapshot; concurrent local or remote edits can change the result before upload.
 
@@ -65,7 +67,7 @@ Sync Check is scoped to the single local folder selected in the project tree, in
 
 The `marketplace/` folder contains the English listing description, release notes, draft listing fields and three 1280 x 800 feature diagrams. The diagrams are informational artwork, not screenshots. The active **Neon Gate** icon pairs an upload arrow with an illuminated cyan-to-violet gateway, representing file deployment from project to server. Separate light- and dark-theme SVGs are included under `src/main/resources/META-INF/`; unused concepts remain in `design/icon-drafts/`.
 
-Open configuration under **Settings > Tools > FTP Deploy**. Fresh installations initialize a default profile before creating the settings view.
+Open configuration under **Settings > Tools > FTP Deploy** or select the **FTP Deploy** tool window from the right-side icon stripe. The tool window includes the deployment profile, mapping, exclusion, and color settings, plus the enable/disable switch. Use **Apply** and **Reset** for the selected settings tab. Fresh installations initialize a default profile before creating the settings view.
 
 The descriptor identifies LarsNoerber as vendor with a GitHub profile URL. The plugin is free of charge and its project code is MIT-licensed; compatibility across the declared 251–263.* range has not been validated with Plugin Verifier. See the [Privacy Policy](https://larsnoerber.github.io/FTP/privacy-policy.html) for the plugin's data practices.
 
@@ -78,6 +80,8 @@ Folders also indicate pending files in their subfolders. Red takes precedence ov
 Hover over a file or folder to see its deployment status and profile. File tooltips also show the destination and the time of the last recorded upload or matching comparison. **Show Upload Status** in the project context menu shows these details and, after a failed attempt, a safe error category with retry guidance. Full server responses are not retained; the original transfer dialog reports the error. Failure markers last for the current IDE session and clear after a successful upload or matching comparison.
 
 Select one or more local files or folders, then right-click and choose **FTP Deploy > Upload Changed Files** to upload only mapped, non-excluded new, modified or failed files. Selected folders include their subfolders. The same action is available from the editor context menu for its current file. Unchanged files are skipped. This uses the locally recorded state without contacting the server for comparison first. The action saves pending document edits and shows the normal verified upload summary. It overwrites the corresponding server files and does not delete remote files. An empty selection of pending files produces an informational message.
+
+Choose **FTP Deploy > Upload All Changed Files** in the project/editor context menu or the FTP status-bar menu to upload all new, modified or failed files across every available mapping folder in the active profile. Excluded files and folders are skipped. The action uses locally recorded file status and does not compare contents with the server first; run Sync Check when you need a remote content comparison. Pending editor changes are saved before upload, and the normal verified upload summary is shown. The command is blocked while FTP Deploy is disabled in the status-bar menu.
 
 Under **Settings > Tools > FTP Deploy > FTP Deploy Colors**, enable or disable deployment colors and folder coloring, and customize the new, modified and failed colors using six-digit RGB hex values. These settings are saved locally; disabling colors preserves upload history and does not disable Upload Changed Files.
 
@@ -113,7 +117,7 @@ Choose **Include in Deployment** to remove exact-path exclusions for the selecte
 
 ## Status-bar settings shortcut
 
-Click the FTP status-bar indicator and choose **Deployment Settings...** to open **Tools > FTP Deploy** directly. The shortcut targets the registered configurable class, rather than searching for its internal ID as a display name.
+Click the FTP status-bar indicator to open its menu. **FTP Deploy: ON/OFF** controls whether the plugin may connect to deployment servers. When disabled, queued automatic server checks are discarded, new comparisons and transfers are blocked, and the status bar shows **FTP off**. A network request already in progress may finish before it stops. The setting is saved in IDE settings and remains disabled after restarting the IDE. Choose **Deployment Settings...** to open **Tools > FTP Deploy** directly, or use the **FTP Deploy** tool window in the right-side icon stripe for profile, mapping, exclusion, and color settings.
 
 ## Mapping scope of deployment colors
 
@@ -130,3 +134,97 @@ Bundled libraries retain their own licenses. The plugin JAR includes `META-INF/T
 ## Changes in 26.12.001
 
 Replaces the plugin's previous upload/check mark with the **Neon Gate** icon in both light and dark themes. The arrow shows files moving upward into deployment; the cyan-violet gate represents the route from the local project to the server. Marketplace listing text now explains this visual identity. Alternative icon concepts remain in `design/icon-drafts/`. Automatic server comparisons are limited to active mapping folders, run in one cancellable background task, and display counts instead of file paths.
+
+## Changes in 26.12.005
+
+- Allow the plugin to update without an IDE restart: running background checks are cancelled when the plugin unloads, and project startup uses the current ProjectActivity API.
+
+## Changes in 26.12.006
+
+- Refresh the status-bar popup with GitHub-inspired light and dark colors, clearer separation, and more generous spacing.
+
+## Changes in 26.12.007
+
+- Restore the popup background from the active IDE theme. Align section headings to the left and clarify FTP Deploy ON/OFF, connection status, profile, settings, and upload controls with labeled sections and separators.
+
+## Changes in 26.12.008
+
+- Left-align popup section headings, remove the repeated profile name, and label the settings button.
+
+## Changes in 26.12.009
+
+- Show Settings as a text button and keep the popup open when toggling FTP Deploy or selecting a profile.
+
+## Changes in 26.12.010
+
+- Place deployment settings on their own row and left-align section headings in full-width header rows.
+
+## Changes in 26.12.011
+
+- Add an upload icon to the Upload All Changed Files popup action.
+
+## Changes in 26.12.012
+
+- Align profile, settings, and upload rows on a shared icon and text grid, with section headings aligned to the text column.
+
+## Changes in 26.12.013
+
+- Refresh the popup after profile selection and update its connection status while it remains open.
+
+## Changes in 26.12.003
+
+The status bar popup is organized into PROFILE, ACTIONS and GENERAL sections with inline profile selection and more spacing.
+
+## Changes in 26.12.002
+
+Connection setup for browsing, downloads and connection tests is shared across FTP, FTPS, SFTP and WebDAV. Anonymous login and empty root paths behave consistently. Server comparisons check file sizes before hashing and stream WebDAV bodies. WebDAV uploads create each directory once per run, and connections are closed more reliably.
+
+## Popup appearance
+
+Profile rows use radio-style selection circles, with a blue dot for the active profile. Clicking the active profile does nothing and keeps the popup open. Selecting a different profile switches deployment to that profile and, while FTP Deploy is enabled, starts a connection check and refreshes the background server comparison.
+
+Choose **Resync** in the status-bar menu's **ACTIONS** section, directly below **Upload All Changed Files** without a separator, to check the active profile's connection and compare its mapped files with the server again. The comparison runs in the background and updates file status colors without uploading or downloading files into the project. Resync requires FTP Deploy to be enabled and an available local mapping folder.
+
+While a connection check or server comparison is running, the row shows **Resync running…** with an animated indicator and is disabled to prevent duplicate manual requests.
+
+The status bar keeps its compact FTP indicator. Its tooltip includes the active profile name and connection status. Connection tooltips show safe failure categories such as login failure, timeout, unresolved server address or denied access. Raw server responses are not shown in these tooltips.
+
+During a connection check, the status-bar indicator and the active profile's LED turn amber instead of red. When the check finishes they show green for a successful connection or red for an unsuccessful check; deployment disabled remains gray.
+
+**Upload All Changed Files (12)** includes a background-updated count of new, changed and failed files across the active profile's available mapping folders, respecting exclusions and counting overlapping files once. The count is a local snapshot, includes unsaved editor changes, and refreshes while the menu is open. An ellipsis means the count is being calculated; a question mark means it could not be calculated. The upload action checks the files again when invoked.
+
+The status-bar popup has a bold FTP Deploy header and section headings aligned with the left edge of the menu content. Action rows use a shared icon and text grid, a settings gear, and rounded corners. The full FTP Deploy ON/OFF row toggles deployment and uses a power icon. A connection LED beside the selected profile updates while the popup is open: green for connected, amber while checking, red for offline, and gray when deployment is disabled. Hover over the profile row for its status tooltip.
+
+## Changes in 26.12.014
+
+- Add a settings gear, align popup text and section headings, increase corner rounding, and show connection status beside the selected profile.
+
+## Changes in 26.12.015
+
+- Add an FTP Deploy popup header and left-aligned section headings.
+- Toggle deployment from the full row with a power icon and show connection status as an LED with a tooltip.
+
+## Changes in 26.12.016
+
+- Use server icons for profiles and ignore clicks on the active profile.
+- Add Resync to check the connection and compare mapped files with the server manually.
+
+## Changes in 26.12.017
+
+- Restore radio-style profile selection and group Resync with upload actions.
+- Show Resync progress and the last successful comparison time; prevent duplicate manual checks.
+- Show the active profile in the status bar and safe connection error details in tooltips.
+- Count pending upload files in the background while the menu is open.
+
+## Changes in 26.12.018
+
+- Show the active profile in the status-bar tooltip instead of adjacent text.
+- Left-align Last checked and use a smaller font.
+- Keep the popup open when clicking the active profile.
+- Show amber connection indicators while checking instead of a temporary offline indication.
+
+## Changes in 26.12.019
+
+- Remove the Last checked row and its unused timestamp tracking.
+- Update the guide, privacy policy and Marketplace description for Resync, connection feedback, profile selection and pending-upload counts.
+- Clean up unused imports and obsolete menu documentation.

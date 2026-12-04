@@ -1,3 +1,5 @@
+@file:Suppress("PackageDirectoryMismatch")
+
 package de.ftpdeploy
 
 import com.intellij.openapi.actionSystem.AnAction
@@ -9,10 +11,14 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import java.io.File
 
 class SynchronizeAction : AnAction("Synchronize with Deployment Server…") {
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabled = FtpSettings.instance.isDeploymentEnabled()
+    }
+
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
+        if (!FtpSettings.instance.isDeploymentEnabled()) return
         val profile = FtpSettings.instance.ensureProfile().copy(mappings = FtpSettings.instance.ensureProfile().mappings.toMutableList())
-        val password = FtpSettings.instance.password() ?: ""
         val localRoot = Messages.showInputDialog(project, "Local directory:", "Synchronize", null, project.basePath ?: "", null) ?: return
         val remoteRoot = Messages.showInputDialog(project, "Remote directory relative to server root:", "Synchronize", null, ".", null) ?: return
         val direction = DeploymentChoiceDialog.choose(project, "Choose synchronization direction.", "Synchronize", listOf("Upload local to server", "Download server to local"))
@@ -20,6 +26,8 @@ class SynchronizeAction : AnAction("Synchronize with Deployment Server…") {
         object : Task.Backgroundable(project, "Synchronizing ${profile.name}", true) {
             override fun run(indicator: ProgressIndicator) {
                 try {
+                    val password = FtpSettings.instance.password(profile) ?: ""
+                    FtpSettings.instance.requireDeploymentEnabled()
                     if (direction == 0) {
                         val root = LocalFileSystem.getInstance().refreshAndFindFileByPath(localRoot.replace('\\', '/'))
                             ?: error("Local directory not found: $localRoot")
@@ -42,16 +50,18 @@ class SynchronizeAction : AnAction("Synchronize with Deployment Server…") {
     }
 
     private fun downloadTree(profile: FtpSettings.Profile, password: String, remote: String, local: java.nio.file.Path, indicator: ProgressIndicator) {
+        FtpSettings.instance.requireDeploymentEnabled()
         java.nio.file.Files.createDirectories(local)
-        for (entry in RemoteBrowserAction().list(profile, password, join(profile.rootPath, remote))) {
+        for ((name, directory) in RemoteBrowserAction().list(profile, password, join(profile.rootPath, remote))) {
             if (indicator.isCanceled) return
-            val remoteChild = join(remote, entry.name)
-            require(entry.name.isNotBlank() && entry.name != "." && entry.name != ".." && !entry.name.contains('/') && !entry.name.contains('\\')) { "Invalid remote entry name." }
-            val localChild = local.resolve(entry.name).normalize()
+            FtpSettings.instance.requireDeploymentEnabled()
+            val remoteChild = join(remote, name)
+            require(name.isNotBlank() && name != "." && name != ".." && !name.contains('/') && !name.contains('\\')) { "Invalid remote entry name." }
+            val localChild = local.resolve(name).normalize()
             require(localChild.parent == local) { "Invalid remote entry path." }
-            if (entry.directory) downloadTree(profile, password, remoteChild, localChild, indicator)
+            if (directory) downloadTree(profile, password, remoteChild, localChild, indicator)
             else {
-                indicator.text = "Downloading ${entry.name}"
+                indicator.text = "Downloading $name"
                 DownloadRemoteAction().download(profile, password, remoteChild, localChild.toString())
             }
         }

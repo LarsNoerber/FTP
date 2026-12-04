@@ -25,8 +25,8 @@ The plugin stores or uses the following information on your computer:
 - **Folder and path settings:** local mapping folder paths, remote destination paths, optional web paths, and excluded local paths. Local paths can reveal project names, usernames, or folder structures.
 - **Appearance settings:** deployment-color preferences and color values.
 - **Deployment history:** a local file path, a derived profile/server/destination key, file modification time and size, the time of a successful upload or comparison, and whether that record came from an upload or comparison. This information lets the IDE display deployment status after a restart. It does not contain file contents or the server password.
-- **Temporary comparison data:** Sync Check and the automatic background check can download remote files to temporary files on your computer to calculate SHA-256 comparisons. Those temporary files are deleted when each comparison finishes. File deletion is not a guarantee of secure overwriting on every storage device.
-- **In-memory status:** current connection state, comparison results, folder display summaries, and categorized failure status are held in memory while the IDE runs. The plugin does not retain full server error responses in deployment history.
+- **Temporary comparison data:** Sync Check, Resync and automatic background checks can download remote files to temporary files on your computer to calculate SHA-256 comparisons. Those temporary files are deleted when each comparison finishes. File deletion is not a guarantee of secure overwriting on every storage device.
+- **In-memory status:** current connection/check state, comparison results, locally calculated pending-upload counts, folder display summaries, and categorized failure status are held in memory while the IDE runs. The plugin does not retain full server error responses in deployment history.
 
 Profile settings and deployment history use the IDE's local persistent settings. They may be included in your own system backups, IDE configuration backups, or disk images. The plugin does not synchronize these settings to the publisher. Server passwords are stored separately through the JetBrains IDE Password Safe, not in the plugin's profile XML. Password Safe storage and any synchronization or backup of it are controlled by the IDE and your operating system configuration.
 
@@ -38,10 +38,10 @@ The plugin connects to the server in the active profile when you:
 - browse remote directories or download a selected remote file;
 - upload selected files or folders, including upload after save if you enable that option;
 - synchronize a directory in either direction;
-- run Sync Check; or
-- open a project or apply deployment settings, which can trigger an automatic background comparison of mapped, non-excluded files.
+- run Sync Check or choose Resync from the status-bar menu; or
+- open a project, apply deployment settings, switch the active profile, include previously excluded files, or enable deployment again, which can trigger a background comparison of mapped, non-excluded files.
 
-The background comparison can read remote file contents for SHA-256 comparison. It is limited to configured mappings and exclusions, but it can run without a separate confirmation each time after a project is opened or deployment settings change. You can avoid this activity by removing or clearing the relevant server profile or mappings. Upload after save is a separate profile setting that is off unless enabled.
+The background comparison can read remote file contents for SHA-256 comparison. It is limited to configured mappings and exclusions, but it can run without a separate confirmation each time after a project is opened or deployment settings change. Use **FTP Deploy: ON/OFF** in the status-bar menu to block new checks and deployment requests. This setting persists across IDE restarts; an in-progress request may finish before it stops. Removing or clearing the relevant server profile or mappings also prevents those comparisons. Clicking an already active profile does not start a new check. The pending-upload count uses local file state and does not itself contact the server. Upload after save is a separate profile setting that is off unless enabled.
 
 Depending on the operation, the configured server may receive or observe your IP address, connection time, protocol, username, authentication data, requested paths and filenames, directory listings, file sizes, file contents, and protocol commands. Uploads send the selected file contents. Downloads and comparisons receive remote file contents. Listing, existence checks, and post-upload size verification exchange paths and file metadata. The plugin does not send this information to the publisher.
 

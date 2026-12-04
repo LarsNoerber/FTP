@@ -5,7 +5,6 @@ import org.apache.commons.net.ftp.FTP
 import org.apache.commons.net.ftp.FTPClient
 import org.apache.commons.net.ftp.FTPSClient
 import net.schmizz.sshj.SSHClient
-import net.schmizz.sshj.transport.verification.OpenSSHKnownHosts
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -25,6 +24,7 @@ object FtpUploader {
 
     internal fun uploadFiles(selections: List<VirtualFile>, profile: FtpSettings.Profile, password: String,
         isCancelled: () -> Boolean, onFile: (VirtualFile, Int, Int) -> Unit): List<UploadedFile> {
+        FtpSettings.instance.requireDeploymentEnabled()
         require(selections.isNotEmpty() && selections.all {
             it.isValid && it.isInLocalFileSystem && matchingMapping(it, profile) != null
         }) { "Upload selection is outside the configured local mapping folders. No files were uploaded." }
@@ -36,7 +36,7 @@ object FtpUploader {
             }
         } catch (cancel: com.intellij.openapi.progress.ProcessCanceledException) { throw cancel }
         catch (ex: Exception) {
-            if (!isCancelled()) {
+            if (!isCancelled() && FtpSettings.instance.isDeploymentEnabled()) {
                 val failed = current ?: selections.asSequence().flatMap { candidates(it, profile).asSequence() }
                     .firstOrNull { matchingMapping(it, profile) != null }
                 if (failed != null) DeploymentFileState.instance.failed(failed, profile, ex)
@@ -47,6 +47,7 @@ object FtpUploader {
 
     private fun performUpload(selections: List<VirtualFile>, profile: FtpSettings.Profile, password: String,
         isCancelled: () -> Boolean, onFile: (VirtualFile, Int, Int) -> Unit): List<UploadedFile> {
+        checkTransferEnabled(isCancelled)
         val files = selections.flatMap { candidates(it, profile) }.distinctBy { it.path }
         require(files.isNotEmpty()) { "No uploadable files selected." }
         // Validate every destination before connecting, so a folder upload cannot
@@ -62,6 +63,7 @@ object FtpUploader {
         val uploaded = mutableListOf<UploadedFile>()
         val client: FTPClient = if (profile.protocol == "FTPS") FTPSClient(false) else FTPClient()
         try {
+            checkTransferEnabled(isCancelled)
             client.connectTimeout = 10_000
             client.defaultTimeout = 10_000
             client.dataTimeout = java.time.Duration.ofSeconds(30)
@@ -75,6 +77,7 @@ object FtpUploader {
             FtpConnectionState.instance.setConnected(true)
             for ((index, file) in files.withIndex()) {
                 if (isCancelled()) break
+                checkTransferEnabled(isCancelled)
                 onFile(file, index + 1, files.size)
                 val remoteRelative = targetPath(file, profile, "")
                 val directory = remoteRelative.substringBeforeLast('/', "")
@@ -86,11 +89,13 @@ object FtpUploader {
                     ?: error("FTP server did not confirm the destination directory: ${client.replyString}")
                 val uploadStamp = DeploymentFileState.capture(file)
                 val expectedSize = java.nio.file.Files.size(java.nio.file.Path.of(file.path))
+                checkTransferEnabled(isCancelled)
                 file.inputStream.use { input ->
                     check(client.storeFile(remoteRelative.substringAfterLast('/'), input)) {
                         "Upload failed for ${file.name}: ${client.replyString}"
                     }
                 }
+                checkTransferEnabled(isCancelled)
                 val actualTarget = actualDirectory.trimEnd('/') + "/" + remoteRelative.substringAfterLast('/')
                 val remoteName = remoteRelative.substringAfterLast('/')
                 val remoteFile = client.mlistFile(remoteName)
@@ -107,7 +112,10 @@ object FtpUploader {
             FtpConnectionState.instance.setConnected(false)
             throw e
         } finally {
-            if (client.isConnected) try { client.logout(); client.disconnect() } catch (_: Exception) { }
+            if (client.isConnected) {
+                try { client.logout() } catch (_: Exception) { }
+                try { client.disconnect() } catch (_: Exception) { }
+            }
         }
     }
 
@@ -116,6 +124,7 @@ object FtpUploader {
         val uploaded = mutableListOf<UploadedFile>()
         val ssh = SSHClient()
         try {
+            checkTransferEnabled(isCancelled)
             ssh.connectTimeout = 10_000; ssh.timeout = 30_000; ssh.loadKnownHosts()
             ssh.connect(profile.host, profile.port)
             ssh.authPassword(if (profile.anonymous) "anonymous" else profile.username, password)
@@ -124,13 +133,16 @@ object FtpUploader {
                 val root = profile.rootPath.ifBlank { "/" }
                 for ((index, file) in files.withIndex()) {
                     if (isCancelled()) break
+                    checkTransferEnabled(isCancelled)
                     onFile(file, index + 1, files.size)
                     val target = targetPath(file, profile, root)
                     val parent = target.substringBeforeLast('/', root)
                     sftp.mkdirs(parent)
                     val uploadStamp = DeploymentFileState.capture(file)
                     val expectedSize = java.nio.file.Files.size(java.nio.file.Path.of(file.path))
+                    checkTransferEnabled(isCancelled)
                     sftp.put(file.path, target)
+                    checkTransferEnabled(isCancelled)
                     verifySize(target, expectedSize, sftp.stat(target).size)
                     DeploymentFileState.instance.record(file, profile, uploadStamp)
                     uploaded.add(UploadedFile(file.path, target, expectedSize))
@@ -141,7 +153,10 @@ object FtpUploader {
         } catch (e: Exception) {
             FtpConnectionState.instance.setConnected(false)
             throw e
-        } finally { ssh.disconnect() }
+        } finally {
+            try { ssh.disconnect() } catch (_: Exception) { }
+            try { ssh.close() } catch (_: Exception) { }
+        }
     }
 
     private fun uploadWebDav(files: List<VirtualFile>, profile: FtpSettings.Profile,
@@ -152,13 +167,17 @@ object FtpUploader {
             .trimEnd('/') + "/" + profile.rootPath.trim('/')
         val auth = Base64.getEncoder().encodeToString("${profile.username}:$password".toByteArray())
         val http = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(15)).build()
+        val knownDirectories = HashSet<String>()
         for ((index, file) in files.withIndex()) {
             if (isCancelled()) break
+            checkTransferEnabled(isCancelled)
             onFile(file, index + 1, files.size)
             val path = targetPath(file, profile, "").split('/').filter { it.isNotBlank() }.joinToString("/") { java.net.URLEncoder.encode(it, Charsets.UTF_8).replace("+", "%20") }
             val segments = path.split('/')
             for (depth in 1 until segments.size) {
+                checkTransferEnabled(isCancelled)
                 val directory = base.trimEnd('/') + "/" + segments.take(depth).joinToString("/")
+                if (!knownDirectories.add(directory)) continue
                 val mkdir = HttpRequest.newBuilder(URI.create(directory)).timeout(java.time.Duration.ofSeconds(30))
                     .header("Authorization", "Basic $auth").method("MKCOL", HttpRequest.BodyPublishers.noBody()).build()
                 val result = http.send(mkdir, HttpResponse.BodyHandlers.discarding())
@@ -168,11 +187,13 @@ object FtpUploader {
             val localPath = java.nio.file.Path.of(file.path)
             val uploadStamp = DeploymentFileState.capture(file)
             val expectedSize = java.nio.file.Files.size(localPath)
+            checkTransferEnabled(isCancelled)
             val request = HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofMinutes(5))
                 .header("Authorization", "Basic $auth")
                 .PUT(HttpRequest.BodyPublishers.ofFile(localPath)).build()
             val response = http.send(request, HttpResponse.BodyHandlers.ofString())
-            check(response.statusCode() in 200..299) { "WebDAV upload failed (${response.statusCode()}): ${response.body()}" }
+            check(response.statusCode() in 200..299) { "WebDAV upload failed (${response.statusCode()}): ${response.body().take(300)}" }
+            checkTransferEnabled(isCancelled)
             val verification = HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofSeconds(30))
                 .header("Authorization", "Basic $auth").header("Accept-Encoding", "identity")
                 .method("HEAD", HttpRequest.BodyPublishers.noBody()).build()
@@ -186,6 +207,11 @@ object FtpUploader {
         }
         FtpConnectionState.instance.setConnected(true)
         return uploaded
+    }
+
+    private fun checkTransferEnabled(isCancelled: () -> Boolean) {
+        if (isCancelled()) throw com.intellij.openapi.progress.ProcessCanceledException()
+        FtpSettings.instance.requireDeploymentEnabled()
     }
 
     private fun verifySize(target: String, expected: Long, actual: Long) {
@@ -245,6 +271,7 @@ object FtpUploader {
     private fun ensureDirectory(client: FTPClient, path: String) {
         if (path.isBlank()) return
         for (part in path.split('/').filter { it.isNotBlank() }) {
+            FtpSettings.instance.requireDeploymentEnabled()
             if (!client.changeWorkingDirectory(part)) {
                 check(client.makeDirectory(part) && client.changeWorkingDirectory(part)) {
                     "Cannot create remote directory: $part (${client.replyString})"

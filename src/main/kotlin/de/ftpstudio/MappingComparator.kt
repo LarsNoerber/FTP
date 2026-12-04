@@ -20,15 +20,19 @@ internal object MappingComparator {
 
     fun compare(files: List<VirtualFile>, profile: FtpSettings.Profile, password: String,
                 indicator: ProgressIndicator, isCurrent: () -> Boolean = { true }): List<Difference> {
+        FtpSettings.instance.requireDeploymentEnabled()
         val differences = mutableListOf<Difference>()
-        fun inspect(file: VirtualFile, remoteHash: ByteArray?, status: String = "New") {
+        fun inspect(file: VirtualFile, remoteHash: ByteArray?, status: String = "New", remoteSize: Long? = null) {
             val target = FtpUploader.targetPath(file, profile)
             if (!isCurrent()) throw com.intellij.openapi.progress.ProcessCanceledException()
             if (remoteHash == null) {
                 differences.add(Difference(file, target, status))
                 DeploymentFileState.instance.observedDifference(file, profile, DeploymentFileState.Status.NEW, refreshView = false)
             }
-            else {
+            else if (remoteSize != null && remoteSize != Files.size(Path.of(file.path))) {
+                differences.add(Difference(file, target, "Changed"))
+                DeploymentFileState.instance.observedDifference(file, profile, DeploymentFileState.Status.CHANGED, refreshView = false)
+            } else {
                 val before = DeploymentFileState.capture(file)
                 val localHash = Files.newInputStream(Path.of(file.path)).use { hash(it, indicator) }
                 if (!isCurrent()) throw com.intellij.openapi.progress.ProcessCanceledException()
@@ -42,6 +46,7 @@ internal object MappingComparator {
         indicator.isIndeterminate = false
         fun progress(index: Int) {
             indicator.checkCanceled()
+            FtpSettings.instance.requireDeploymentEnabled()
             if (!isCurrent()) throw com.intellij.openapi.progress.ProcessCanceledException()
             indicator.text = "Comparing ${files.size} mapped files"
             indicator.text2 = "${index + 1} of ${files.size}"
@@ -53,13 +58,17 @@ internal object MappingComparator {
                 val ssh = SSHClient()
                 try {
                     ssh.connectTimeout = 10_000; ssh.timeout = 30_000; ssh.loadKnownHosts()
-                    ssh.connect(profile.host, profile.port); ssh.authPassword(profile.username, password)
+                    ssh.connect(profile.host, profile.port); ssh.authPassword(RemoteSupport.user(profile), password)
                     ssh.newSFTPClient().use { sftp ->
                         files.forEachIndexed { index, file ->
                             progress(index)
                             val temp = Files.createTempFile("ftp-sync-", ".tmp")
                             try {
-                                try { sftp.get(FtpUploader.targetPath(file, profile), temp.toString()) }
+                                try {
+                                    val size = sftp.stat(FtpUploader.targetPath(file, profile)).size
+                                    if (size != Files.size(Path.of(file.path))) { inspect(file, ByteArray(0), "Changed", size); return@forEachIndexed }
+                                    sftp.get(FtpUploader.targetPath(file, profile), temp.toString())
+                                }
                                 catch (ex: net.schmizz.sshj.sftp.SFTPException) {
                                     if (ex.statusCode.toString() == "NO_SUCH_FILE") { inspect(file, null); return@forEachIndexed }
                                     if (ex.statusCode.toString() == "PERMISSION_DENIED") { inspect(file, null, "Missing or unreadable"); return@forEachIndexed }
@@ -82,16 +91,22 @@ internal object MappingComparator {
                         .joinToString("/") { java.net.URLEncoder.encode(it, Charsets.UTF_8).replace("+", "%20") }
                     val request = HttpRequest.newBuilder(URI.create("$base/$path")).timeout(Duration.ofMinutes(5))
                         .header("Authorization", "Basic $auth").header("Accept-Encoding", "identity").GET().build()
-                    val temp = Files.createTempFile("ftp-sync-", ".tmp")
-                    try {
-                        val response = http.send(request, HttpResponse.BodyHandlers.ofFile(temp))
+                    // Stream the body straight into the hash (no temp file) and skip the
+                    // download entirely when the reported size already differs.
+                    val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
+                    response.body().use { body ->
                         when {
                             response.statusCode() == 404 -> inspect(file, null)
                             response.statusCode() == 403 -> inspect(file, null, "Missing or unreadable")
-                            response.statusCode() in 200..299 -> inspect(file, Files.newInputStream(temp).use { hash(it, indicator) })
+                            response.statusCode() in 200..299 -> {
+                                val reported = response.headers().firstValueAsLong("Content-Length")
+                                if (reported.isPresent && reported.asLong != Files.size(Path.of(file.path)))
+                                    inspect(file, ByteArray(0), "Changed", reported.asLong)
+                                else inspect(file, hash(body, indicator))
+                            }
                             else -> error("Comparison failed: HTTP ${response.statusCode()} for ${FtpUploader.targetPath(file, profile)}")
                         }
-                    } finally { Files.deleteIfExists(temp) }
+                    }
                 }
             }
             else -> {
@@ -126,6 +141,7 @@ internal object MappingComparator {
                         if (entry == null) inspect(file, null)
                         else {
                             check(entry.isFile) { "Expected a regular remote file: $relative" }
+                            if (entry.size != Files.size(Path.of(file.path))) { inspect(file, ByteArray(0), "Changed", entry.size); return@forEachIndexed }
                             val input = ftp.retrieveFileStream(relative)
                             if (input == null && ftp.replyCode == 550) {
                                 inspect(file, null, "Missing or unreadable")
@@ -141,9 +157,8 @@ internal object MappingComparator {
             }
         }
         } finally {
-            // A whole server comparison can touch thousands of files. Refresh the tree once,
-            // after the pass, instead of invalidating folder summaries for every file.
-            DeploymentFileState.refresh()
+            // Invalidate only mapping roots containing compared files.
+            DeploymentFileState.refresh(files)
         }
         return differences
     }
