@@ -24,13 +24,13 @@
 
 <h3>Review differences before upload</h3>
 <p>Select one mapped folder and run <b>Sync Check - Upload Changed Files...</b> from Find Action. FTP Deploy reads existing remote files and compares SHA-256 content hashes, then lets you select which new or changed files to upload. This can detect changes that keep the same file size. It requires remote read access and downloads remote file contents for comparison. Remote-only files are not deleted.</p>
-<p>The plugin also checks mapped files against the server in the background when a project opens, after deployment settings are applied, when the active profile changes, and when deployment is enabled again. These checks do not transfer local changes, but they do read remote content to compare files. Use <b>FTP Deploy: ON/OFF</b> in the status-bar menu to pause new checks and deployment connections. A request already in progress may finish.</p>
+<p>The plugin also checks mapped files against the server in the background when a project opens, after deployment settings are applied, when the active profile changes, and when deployment is enabled again. These checks do not transfer local changes, but they do read remote content to compare files. Use <b>&lt;protocol&gt; Deploy: ON/OFF</b> in the status-bar menu to pause new checks and deployment connections. A request already in progress may finish.</p>
 
 <h3>Track deployment status</h3>
 <p>Project-tree colors show locally recorded upload and comparison status. Hover over a mapped file or folder for details, or choose <b>Show Upload Status</b>. Customize status colors under <b>Settings &gt; Tools &gt; FTP Deploy &gt; FTP Deploy Colors</b>.</p>
 
 <h3>Deployment controls in the status bar</h3>
-<p>Switch profiles using selection circles, hover over the compact FTP indicator for the active profile and connection status, or open deployment settings directly. Clicking the active profile keeps the menu open without starting another check. Indicators turn amber during connection checks, green after success, red when offline, and gray when disabled. Connection failures use safe tooltip categories such as login failure or timeout.</p>
+<p>Switch profiles using selection circles, hover over the compact protocol indicator (FTP, FTPS, SFTP or WebDAV) for the active profile and connection status, or open deployment settings directly. Clicking the active profile keeps the menu open without starting another check. Indicators turn amber during connection checks, green after success, red when offline, and gray when disabled. Connection failures use safe tooltip categories such as login failure or timeout.</p>
 <p><b>Resync</b>, directly below the upload action, checks the connection and compares all mapped, non-excluded files with the server to refresh file colors. It reads remote contents as needed without uploading changes, writing downloads into the project, or deleting files. A running indicator and a disabled action prevent duplicate manual checks. <b>Upload All Changed Files</b> displays a background-updated local count of pending files while the menu is open.</p>
 
 <h3>Additional tools</h3>
@@ -43,11 +43,32 @@
 
 <h3>Getting started</h3>
 <p>Open <b>Settings &gt; Tools &gt; FTP Deploy</b> or select the FTP Deploy tool window from the right-side icon stripe. Configure a server profile, test the connection, and add at least one folder mapping. The tool window includes Deployment and Colors tabs, an enable/disable switch, and Apply and Reset controls. See the <a href="https://larsnoerber.github.io/FTP/guide.html">FTP Deploy User Guide</a> for step-by-step instructions and details about each feature.</p>
-<p>FTP sends credentials and files without encryption. FTPS and SFTP protect transfers; WebDAV uses HTTPS by default. SFTP uses the IDE's known-hosts configuration. A remote interpreter, conflict merging, and automatic deletion of remote-only files are not included.</p>
+<p>FTP sends credentials and files without encryption. FTPS and SFTP protect transfers; WebDAV uses HTTPS by default. SFTP uses the IDE process user's local ~/.ssh/known_hosts file. A remote interpreter, conflict merging, and automatic deletion of remote-only files are not included.</p>
 
 <p>FTP Deploy is free. The project code is licensed under the MIT License. Bundled libraries retain their own licenses; license texts and third-party notices are included in the plugin. Read the <a href="https://larsnoerber.github.io/FTP/privacy-policy.html">Privacy Policy</a> for information about local settings, credentials, background comparisons, and server connections.</p>
+
+<h3>Settings and protocol configuration</h3>
+<p>Add/Remove controls appear above the server-profile and mapping lists. Connection fields are grouped into Server, Authentication and Deployment sections. Color settings provide visual pickers, live swatches and RGB hex input. The status menu switch follows the active protocol, for example SFTP Deploy: ON or WebDAV Deploy: OFF.</p>
+<p>WebDAV joins Web server URL and Root path; custom ports belong in the URL. Special-character file names and trailing-root downloads are supported. FTP/FTPS negotiate UTF-8 when advertised by the server.</p>
+<h3>Local verification</h3>
+<p>Integration checks cover SFTP, FTPS with TLS 1.2 and WebDAV over HTTP/HTTPS, file contents and selected failure cases. FTPS TLS 1.3 showed intermittent completion timeouts with the local test server and remains unresolved. FTPS certificate/hostname validation, the live IDE interface and the full declared compatibility range have not been verified.</p>
     ]]></description>
     <change-notes><![CDATA[
+<h3>26.12.024</h3>
+<ul><li>Refresh the user guide, privacy notice, Marketplace description and GitHub documentation for current protocol-aware controls, settings, WebDAV configuration and local verification.</li><li>Include visual color pickers, list controls above profiles and mappings, WebDAV path corrections and FTP/FTPS UTF-8 negotiation.</li><li>Document the unresolved local FTPS/TLS 1.3 interoperability limitation.</li></ul>
+
+<h3>26.12.023</h3>
+<ul><li>Match the deployment status menu switch to the active protocol.</li><li>Move profile and mapping Add/Remove buttons above their lists.</li><li>Fix WebDAV special-character paths and trailing-root downloads.</li><li>Negotiate UTF-8 for supported FTP/FTPS servers.</li><li>Add local protocol integration coverage.</li></ul>
+
+<h3>26.12.022</h3>
+<ul><li>Pin Gradle to 9.0.0 to avoid Kotlin build-plugin deprecation warnings while retaining settings search index generation.</li></ul>
+
+<h3>26.12.021</h3>
+<ul><li>Show the active profile protocol (FTP, FTPS, SFTP or WebDAV) in the status bar and connection tooltips, including when disabled.</li><li>Size the status indicator to fit the protocol label.</li></ul>
+
+<h3>26.12.020</h3>
+<ul><li>Add color pickers with live swatches alongside optional RGB hex input.</li><li>Group connection settings into Server, Authentication and Deployment sections.</li><li>Refresh the profile sidebar, mapping and exclusion tables, and color settings with consistent spacing and theme-aware hints.</li></ul>
+
 <h3>26.12.019</h3>
 <ul><li>Refresh the status-bar menu with profile selection, connection feedback, Resync and pending upload counts.</li><li>Remove the Last checked row and its unused timestamp tracking.</li><li>Update the user guide, privacy policy and Marketplace description for current deployment behavior.</li><li>Clean up unused imports and obsolete menu documentation.</li></ul>
 <h3>26.12.018</h3>

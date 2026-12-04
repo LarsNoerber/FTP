@@ -33,6 +33,7 @@ internal object RemoteSupport {
     fun <T> withFtp(profile: FtpSettings.Profile, password: String, timeoutMs: Int = 10_000,
                     binary: Boolean = false, block: (FTPClient) -> T): T {
         val ftp: FTPClient = if (profile.protocol == "FTPS") FTPSClient(false) else FTPClient()
+        ftp.setAutodetectUTF8(true)
         try {
             ftp.connectTimeout = 10_000
             ftp.defaultTimeout = timeoutMs
@@ -60,4 +61,8 @@ internal object RemoteSupport {
 
     fun basicAuth(profile: FtpSettings.Profile, password: String): String =
         "Basic " + Base64.getEncoder().encodeToString("${profile.username}:$password".toByteArray())
+
+    fun encodeWebDavPath(path: String): String = path.split('/').joinToString("/") {
+        java.net.URLEncoder.encode(it, Charsets.UTF_8).replace("+", "%20")
+    }
 }

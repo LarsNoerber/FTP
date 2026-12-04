@@ -77,7 +77,7 @@ class RemoteBrowserAction : AnAction("Browse Deployment Server...") {
     private fun webDavList(profile: FtpSettings.Profile, password: String, path: String): List<Entry> {
         val base = RemoteSupport.webDavBase(profile)
         val relative = path.removePrefix(profile.rootPath).trimStart('/')
-        val uri = java.net.URI.create(base.trimEnd('/') + "/" + relative)
+        val uri = java.net.URI.create(base.trimEnd('/') + "/" + RemoteSupport.encodeWebDavPath(relative))
         val req = java.net.http.HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofSeconds(15)).header("Authorization", RemoteSupport.basicAuth(profile, password)).header("Depth", "1")
             .method("PROPFIND", java.net.http.HttpRequest.BodyPublishers.noBody()).build()
         val res = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build().send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
@@ -88,7 +88,7 @@ class RemoteBrowserAction : AnAction("Browse Deployment Server...") {
         return (0 until nodes.length).mapNotNull { i ->
             val node = nodes.item(i) as org.w3c.dom.Element
             val href = node.getElementsByTagNameNS("*", "href").item(0)?.textContent ?: return@mapNotNull null
-            val name = java.net.URLDecoder.decode(href.trimEnd('/').substringAfterLast('/'), Charsets.UTF_8)
+            val name = java.net.URI.create(href).path.trimEnd('/').substringAfterLast('/')
             if (name.isBlank() || name == path.trimEnd('/').substringAfterLast('/')) null
             else Entry(name, node.getElementsByTagNameNS("*", "collection").length > 0)
         }

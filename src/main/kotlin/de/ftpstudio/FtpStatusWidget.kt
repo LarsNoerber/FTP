@@ -142,7 +142,7 @@ class FtpConnectionState {
 
 class FtpStatusWidgetFactory : StatusBarWidgetFactory {
     override fun getId() = FtpStatusWidget.ID
-    override fun getDisplayName() = "FTP Connection Status"
+    override fun getDisplayName() = "Deployment Connection Status"
     override fun isAvailable(project: Project) = true
     override fun createWidget(project: Project): StatusBarWidget {
         FtpConnectionState.instance.checkOnFirstOpen(project)
@@ -178,13 +178,15 @@ private class FtpStatusWidget(private val project: Project) : CustomStatusBarWid
     }
     private fun updateToolTip() {
         val settings = FtpSettings.instance.state
-        val name = settings.profiles.firstOrNull { it.id == settings.selectedProfileId }?.name
+        val profile = settings.profiles.firstOrNull { it.id == settings.selectedProfileId }
+        val name = profile?.name
+        val protocol = profile?.protocol ?: "FTP"
         indicator.text = null
         val status = when {
-            !FtpSettings.instance.isDeploymentEnabled() -> "FTP Deploy: Disabled"
-            FtpConnectionState.instance.checking -> "FTP: Checking connection"
-            FtpConnectionState.instance.connected -> "FTP: Connected"
-            else -> "FTP: ${FtpConnectionState.instance.connectionError ?: "Not connected"}"
+            !FtpSettings.instance.isDeploymentEnabled() -> "$protocol: Disabled"
+            FtpConnectionState.instance.checking -> "$protocol: Checking connection"
+            FtpConnectionState.instance.connected -> "$protocol: Connected"
+            else -> "$protocol: ${FtpConnectionState.instance.connectionError ?: "Not connected"}"
         }
         val text = name?.let { "$it — $status" } ?: status
         component.toolTipText = text
@@ -194,7 +196,10 @@ private class FtpStatusWidget(private val project: Project) : CustomStatusBarWid
     private fun statusIcon() = StatusGraphicIcon(
         FtpSettings.instance.isDeploymentEnabled(),
         FtpConnectionState.instance.connected,
-        FtpConnectionState.instance.checking
+        FtpConnectionState.instance.checking,
+        FtpSettings.instance.state.let { state ->
+            state.profiles.firstOrNull { it.id == state.selectedProfileId }?.protocol ?: "FTP"
+        }
     )
     private fun showPopup(e: MouseEvent) {
         // GitHub-inspired neutral surfaces and blue accent, adapted for the active IDE theme.
@@ -248,6 +253,7 @@ private class FtpStatusWidget(private val project: Project) : CustomStatusBarWid
         val activeProject = project.takeUnless { it.isDisposed }
         val state = FtpSettings.instance.state
         val activeProfile = state.profiles.firstOrNull { it.id == state.selectedProfileId }
+        val deploymentName = "${activeProfile?.protocol ?: "FTP"} Deploy"
 
         fun section(text: String) = JPanel(java.awt.BorderLayout()).apply {
             isOpaque = true
@@ -310,10 +316,10 @@ private class FtpStatusWidget(private val project: Project) : CustomStatusBarWid
         popup.add(separator())
         popup.add(section("GENERAL"))
         popup.add(pad(JMenuItem(
-            if (FtpSettings.instance.isDeploymentEnabled()) "FTP Deploy: ON" else "FTP Deploy: OFF",
+            if (FtpSettings.instance.isDeploymentEnabled()) "$deploymentName: ON" else "$deploymentName: OFF",
             DeploymentPowerIcon(FtpSettings.instance.isDeploymentEnabled())
         )).apply {
-            toolTipText = "Click to turn FTP Deploy ${if (FtpSettings.instance.isDeploymentEnabled()) "off" else "on"}"
+            toolTipText = "Click to turn $deploymentName ${if (FtpSettings.instance.isDeploymentEnabled()) "off" else "on"}"
             addActionListener {
                 FtpConnectionState.instance.setDeploymentEnabled(!FtpSettings.instance.isDeploymentEnabled(), project)
                 refresh()
@@ -331,12 +337,12 @@ private class FtpStatusWidget(private val project: Project) : CustomStatusBarWid
             state.profiles.forEach { profile ->
                 profileItems[profile.id]?.apply {
                     val status = when {
-                        !enabled -> "FTP Deploy is OFF"
+                        !enabled -> "${profile.protocol} Deploy is OFF"
                         FtpConnectionState.instance.checking -> "Checking connection"
                         FtpConnectionState.instance.connected -> "Connected"
                         else -> FtpConnectionState.instance.connectionError ?: "Offline"
                     }
-                    toolTipText = if (profile.id == selectedId) "${profile.name}: $status" else "Select ${profile.name}"
+                    toolTipText = if (profile.id == selectedId) "${profile.name} (${profile.protocol}): $status" else "Select ${profile.name} (${profile.protocol})"
                     accessibleContext.accessibleDescription = toolTipText
                     repaint()
                 }
@@ -495,9 +501,11 @@ private class FtpStatusWidget(private val project: Project) : CustomStatusBarWid
 }
 
 private class StatusGraphicIcon(private val enabled: Boolean, private val connected: Boolean,
-                                private val checking: Boolean) : Icon {
-    private val text = if (enabled) "FTP" else "FTP off"
-    override fun getIconWidth() = if (enabled) 46 else 70
+                                private val checking: Boolean, protocol: String) : Icon {
+    private val text = if (enabled) protocol else "$protocol off"
+    private val textFont = UIManager.getFont("Label.font") ?: java.awt.Font("Dialog", java.awt.Font.PLAIN, 12)
+    private val width = JLabel().getFontMetrics(textFont).stringWidth(text) + 26
+    override fun getIconWidth() = width
     override fun getIconHeight() = 18
 
     override fun paintIcon(component: Component, graphics: Graphics, x: Int, y: Int) {
@@ -507,7 +515,7 @@ private class StatusGraphicIcon(private val enabled: Boolean, private val connec
             val foreground = component.foreground ?: Color.GRAY
             val width = iconWidth
 
-            g.font = component.font ?: java.awt.Font("Dialog", java.awt.Font.PLAIN, 12)
+            g.font = textFont
             g.color = foreground
             val metrics = g.fontMetrics
             g.drawString(text, x + 5, y + (iconHeight - metrics.height) / 2 + metrics.ascent)

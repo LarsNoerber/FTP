@@ -1,5 +1,25 @@
 # FTP Deploy for Android Studio
 
+Deploy mapped project files over FTP, FTPS, SFTP or WebDAV. Configure server profiles, upload pending changes, compare remote contents and track deployment status. Free and MIT-licensed.
+
+Current release: **26.12.024**. [User Guide](https://larsnoerber.github.io/FTP/guide.html) · [Privacy Policy](https://larsnoerber.github.io/FTP/privacy-policy.html) · [Issues](https://github.com/LarsNoerber/FTP/issues)
+
+## Local protocol integration checks
+
+The protocol tests start real AsyncSSH SFTP, pyftpdlib FTPS and WsgiDAV HTTP/HTTPS servers on loopback with dynamically assigned ports and disposable test directories. They call the plugin's connection, upload, download, listing and comparison code inside an isolated IntelliJ test application. No saved IDE profiles or real server credentials are used.
+
+On Windows, prepare Python 3.12 and run:
+
+```powershell
+py -3.12 -m venv build/protocol-venv
+.\build\protocol-venv\Scripts\python.exe -m pip install -r tools/protocol-requirements.txt
+.\gradlew.bat test --tests de.ftpdeploy.ProtocolIntegrationTest
+```
+
+The report is written to `build/reports/tests/test/index.html`. Coverage includes authentication failure, missing root, new files, nested directories, empty files, spaces, Unicode and literal plus signs, upload verification, download contents, same-size remote changes, overwrite, unmapped selections, disabled deployment and a trailing slash in the WebDAV root. Servers stop after each test. Additional checks cover 8 MiB binary upload/download, unknown and changed SSH host keys, HTTPS rejection with an untrusted certificate and a mismatched hostname, trusted HTTPS, explicit FTPS with required protected data connections, exclusion filtering, most-specific mapping selection, cancellation before transfer and at the per-file callback, stopped servers, HTTP 500, incorrect upload verification size, truncated downloads and a stalled request bounded by its timeout. FTPS runs against a TLS 1.2 test server: TLS 1.3 showed intermittent transfer-completion timeouts with this local Java/pyOpenSSL combination and is not considered verified. Set the environment variable `FTP_TEST_TLS13=true` to reproduce that variant. These checks do not establish interoperability with every server, FTPS certificate/hostname validation, cancellation in the middle of every blocking library call, or correct rendering in a running IDE.
+
+Local protocol testing found and fixed WebDAV download and browsing URL encoding for special characters, literal plus-sign decoding in listings, and downloads with a trailing slash in the configured root. FTPS tests also found and fixed missing UTF-8 negotiation for file names.
+
 ## Build
 
 Open this directory in Android Studio as a Gradle project and select **Use Gradle Wrapper**. The project requires Java 17 or newer and downloads its Gradle and IntelliJ Platform dependencies on the first build.
@@ -10,7 +30,7 @@ Run the Gradle task `buildPlugin`, or from PowerShell:
 .\gradlew.bat buildPlugin
 ```
 
-The installable plugin ZIP is written to `build/distributions/ftp-deploy-plugin-26.12.019.zip`. Published builds are available on the [GitHub Releases page](https://github.com/LarsNoerber/FTP/releases).
+The installable plugin ZIP is written to `build/distributions/ftp-deploy-plugin-26.12.024.zip`. Published builds are available on the [GitHub Releases page](https://github.com/LarsNoerber/FTP/releases).
 
 ## Install for a local test
 
@@ -117,7 +137,7 @@ Choose **Include in Deployment** to remove exact-path exclusions for the selecte
 
 ## Status-bar settings shortcut
 
-Click the FTP status-bar indicator to open its menu. **FTP Deploy: ON/OFF** controls whether the plugin may connect to deployment servers. When disabled, queued automatic server checks are discarded, new comparisons and transfers are blocked, and the status bar shows **FTP off**. A network request already in progress may finish before it stops. The setting is saved in IDE settings and remains disabled after restarting the IDE. Choose **Deployment Settings...** to open **Tools > FTP Deploy** directly, or use the **FTP Deploy** tool window in the right-side icon stripe for profile, mapping, exclusion, and color settings.
+Click the FTP status-bar indicator to open its menu. **SFTP Deploy: ON/OFF** controls whether the plugin may connect to deployment servers. When disabled, queued automatic server checks are discarded, new comparisons and transfers are blocked, and the status bar shows **FTP off**. A network request already in progress may finish before it stops. The setting is saved in IDE settings and remains disabled after restarting the IDE. Choose **Deployment Settings...** to open **Tools > FTP Deploy** directly, or use the **FTP Deploy** tool window in the right-side icon stripe for profile, mapping, exclusion, and color settings.
 
 ## Mapping scope of deployment colors
 
@@ -228,3 +248,36 @@ The status-bar popup has a bold FTP Deploy header and section headings aligned w
 - Remove the Last checked row and its unused timestamp tracking.
 - Update the guide, privacy policy and Marketplace description for Resync, connection feedback, profile selection and pending-upload counts.
 - Clean up unused imports and obsolete menu documentation.
+
+## Settings layout
+
+Deployment settings use a server profile sidebar and separate Connection, Mappings and Excluded Paths tabs. Connection fields are grouped into Server, Authentication and Deployment sections. Tables use roomier rows, and explanatory text follows the active IDE theme. The color settings use the same section layout.
+
+## Changes in 26.12.020
+
+- Group connection settings into Server, Authentication and Deployment sections.
+- Refresh the profile sidebar, mapping and exclusion tables, and color settings with consistent spacing and theme-aware hints.
+
+- Color settings provide a Choose button with a live swatch for each status. Pick colors visually or enter RGB hex values manually; Apply saves the chosen palette.
+
+## Changes in 26.12.021
+
+The status bar displays the active profile's protocol (FTP, FTPS, SFTP or WebDAV), including when deployment is off. Connection tooltips also identify the protocol. The FTP Deploy product name remains the same.
+
+## Changes in 26.12.022
+
+Pin the Gradle wrapper to 9.0.0 to avoid Kotlin build-plugin deprecation warnings introduced by newer Gradle versions. Settings search indexing remains enabled. Headless IntelliJ startup and shutdown warnings may still appear during index generation.
+
+## Changes in 26.12.023
+
+- Match the status menu ON/OFF row to the active profile protocol, for example SFTP Deploy or WebDAV Deploy.
+- Place profile and mapping Add/Remove controls above their lists; exclusion controls already appear above the list.
+- Fix WebDAV download and browsing paths with spaces, Unicode, literal plus signs and trailing root slashes.
+- Negotiate UTF-8 on FTP/FTPS servers that advertise support.
+- Add local SFTP, FTPS and HTTP/HTTPS WebDAV integration tests; see coverage and remaining limitations above.
+
+## Changes in 26.12.024
+
+- Update the guide, privacy notice, Marketplace description and GitHub README for the current settings and protocol-aware deployment controls.
+- Document WebDAV URL/port configuration, integration-test scope and remaining FTPS/TLS 1.3 limitations.
+- Include settings improvements, color pickers, WebDAV path fixes and FTP/FTPS UTF-8 negotiation from the preceding local releases.

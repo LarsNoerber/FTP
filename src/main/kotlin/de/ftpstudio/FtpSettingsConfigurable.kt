@@ -9,7 +9,6 @@ import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBTextField
 import java.awt.BorderLayout
 import java.awt.Dimension
-import java.awt.GridLayout
 import javax.swing.*
 import javax.swing.table.AbstractTableModel
 import javax.swing.event.DocumentEvent
@@ -45,17 +44,28 @@ class FtpSettingsConfigurable : Configurable {
 
     override fun getDisplayName() = "Deployment"
     override fun createComponent(): JComponent {
-        val main = JPanel(BorderLayout(12, 0))
+        val main = JPanel(BorderLayout(16, 0)).apply {
+            border = com.intellij.util.ui.JBUI.Borders.empty(12)
+        }
         profileList = JBList<String>().apply { selectionMode = ListSelectionModel.SINGLE_SELECTION }
         name.document.addDocumentListener(object : DocumentListener {
             override fun insertUpdate(e: DocumentEvent) = refreshProfiles()
             override fun removeUpdate(e: DocumentEvent) = refreshProfiles()
             override fun changedUpdate(e: DocumentEvent) = refreshProfiles()
         })
-        val profilePanel = JPanel(BorderLayout(4, 4))
+        val profilePanel = JPanel(BorderLayout(0, 10))
         profilePanel.add(JScrollPane(profileList), BorderLayout.CENTER)
-        val buttons = JPanel(); val add = JButton("+"); val remove = JButton("−")
-        buttons.add(add); buttons.add(remove); profilePanel.add(buttons, BorderLayout.NORTH)
+        val buttons = JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0))
+        val add = JButton("Add")
+        val remove = JButton("Remove")
+        add.toolTipText = "Add a deployment server profile"
+        remove.toolTipText = "Remove the selected server profile"
+        buttons.add(add); buttons.add(remove)
+        profilePanel.add(JPanel(BorderLayout(0, 6)).apply {
+            add(JLabel("Server profiles").apply { font = font.deriveFont(java.awt.Font.BOLD) }, BorderLayout.NORTH)
+            add(DeploymentSettingsUi.hint("Select a server to configure."), BorderLayout.CENTER)
+            add(buttons, BorderLayout.SOUTH)
+        }, BorderLayout.NORTH)
         add.addActionListener {
             saveFields()
             val newProfile = FtpSettings.Profile(name = "New server")
@@ -91,16 +101,27 @@ class FtpSettingsConfigurable : Configurable {
     }
 
     private fun connectionPanel(): JComponent {
-        val p = JPanel(GridLayout(0, 2, 8, 8))
+        val p = DeploymentSettingsUi.form()
         anonymousLogin.addActionListener {
             password.isEnabled = !anonymousLogin.isSelected
             username.isEnabled = !anonymousLogin.isSelected
         }
-        p.add(visibleProject); p.add(anonymousLogin)
-        p.add(uploadOnSave); p.add(JLabel())
-        listOf("Name" to name, "Type" to protocol, "Host" to host, "Port" to port,
-            "Username" to username, "Password" to password, "Root path" to rootPath,
-            "Web server URL" to webUrl).forEach { (label, field) -> p.add(JLabel(label)); p.add(field) }
+        host.emptyText.text = "ftp.example.com"
+        webUrl.emptyText.text = "https://example.com (optional)"
+        port.columns = 6
+        DeploymentSettingsUi.section(p, "Server", "Choose the protocol and address for this profile.")
+        listOf("Profile name:" to name, "Protocol:" to protocol, "Host:" to host, "Port:" to port).forEach {
+            (label, field) -> DeploymentSettingsUi.row(p, label, field)
+        }
+        DeploymentSettingsUi.section(p, "Authentication", "Credentials are stored securely in the IDE Password Safe.")
+        DeploymentSettingsUi.row(p, null, anonymousLogin)
+        DeploymentSettingsUi.row(p, "Username:", username)
+        DeploymentSettingsUi.row(p, "Password:", password)
+        DeploymentSettingsUi.section(p, "Deployment", "Mappings resolve their server destinations relative to the root path.")
+        DeploymentSettingsUi.row(p, "Root path:", rootPath)
+        DeploymentSettingsUi.row(p, "Web server URL:", webUrl)
+        DeploymentSettingsUi.row(p, null, visibleProject)
+        DeploymentSettingsUi.row(p, null, uploadOnSave)
         protocol.addActionListener {
             val defaults = setOf("21", "22", "443")
             if (port.text in defaults) port.text = when (protocol.selectedItem) {
@@ -111,8 +132,8 @@ class FtpSettingsConfigurable : Configurable {
         }
         val test = JButton("Test Connection")
         test.addActionListener { testConnection() }
-        p.add(JLabel("")); p.add(test)
-        return JScrollPane(p)
+        DeploymentSettingsUi.row(p, null, JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 8)).apply { add(test) })
+        return DeploymentSettingsUi.page(p)
     }
 
     private fun mappingsPanel(): JComponent {
@@ -122,6 +143,7 @@ class FtpSettingsConfigurable : Configurable {
             fillsViewportHeight = true
             preferredScrollableViewportSize = Dimension(500, 120)
         }
+        DeploymentSettingsUi.table(table)
         val local = JBTextField().apply { emptyText.text = "Select a local source folder" }
         val remote = JBTextField().apply { emptyText.text = "/ = connection root" }
         val web = JBTextField().apply { emptyText.text = "/" }
@@ -204,7 +226,7 @@ class FtpSettingsConfigurable : Configurable {
             val text = JPanel().apply {
                 layout = BoxLayout(this, BoxLayout.Y_AXIS)
                 add(JLabel(title).apply { font = font.deriveFont(java.awt.Font.BOLD) })
-                add(JLabel(description))
+                add(DeploymentSettingsUi.hint(description))
             }
             group.add(text, BorderLayout.NORTH)
             val entry = JPanel(BorderLayout(8, 0)); entry.add(input, BorderLayout.CENTER)
@@ -222,12 +244,14 @@ class FtpSettingsConfigurable : Configurable {
         })
         val content = JPanel(BorderLayout(0, 12))
         val overview = JPanel(BorderLayout(0, 8))
-        overview.add(JLabel("Map local folders to destinations on this server. Select a row to edit it."), BorderLayout.NORTH)
+        overview.add(JPanel(BorderLayout(0, 8)).apply {
+            add(DeploymentSettingsUi.hint("Map local folders to destinations on this server. Select a row to edit it."), BorderLayout.NORTH)
+            add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0)).apply { add(add); add(remove) }, BorderLayout.SOUTH)
+        }, BorderLayout.NORTH)
         overview.add(JScrollPane(table), BorderLayout.CENTER)
-        overview.add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0)).apply { add(add); add(remove) }, BorderLayout.SOUTH)
         content.add(overview, BorderLayout.NORTH)
         content.add(details, BorderLayout.CENTER)
-        content.add(JLabel("Overlapping mappings: the most specific local folder is used. Changes are saved with Apply."), BorderLayout.SOUTH)
+        content.add(DeploymentSettingsUi.hint("Overlapping mappings use the most specific local folder. Save changes with Apply."), BorderLayout.SOUTH)
         content.border = BorderFactory.createEmptyBorder(12, 12, 12, 12)
         loadMapping()
         return JScrollPane(content)
@@ -293,12 +317,18 @@ class FtpSettingsConfigurable : Configurable {
 
     private fun excludedPanel(): JComponent {
         excludedModel = ExcludedModel(); val table = JTable(excludedModel).also { tables.add(it) }
-        val p = JPanel(BorderLayout()); p.add(JScrollPane(table), BorderLayout.CENTER)
-        val bar = JPanel(); val add = JButton("Add Exclusion"); val remove = JButton("Remove"); val choose = JButton("Choose Path…")
+        DeploymentSettingsUi.table(table)
+        val p = JPanel(BorderLayout(0, 12)).apply { border = com.intellij.util.ui.JBUI.Borders.empty(16) }
+        p.add(JScrollPane(table), BorderLayout.CENTER)
+        val bar = JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0)); val add = JButton("Add Exclusion"); val remove = JButton("Remove"); val choose = JButton("Choose Path…")
         add.addActionListener { exclusions.add(""); excludedModel.fireTableDataChanged() }
         remove.addActionListener { val i = table.selectedRow; if (i >= 0) { exclusions.removeAt(i); excludedModel.fireTableDataChanged() } }
         choose.addActionListener { choosePath(table, false) }
-        bar.add(add); bar.add(remove); bar.add(choose); p.add(bar, BorderLayout.NORTH)
+        bar.add(add); bar.add(remove); bar.add(choose)
+        p.add(JPanel(BorderLayout(0, 10)).apply {
+            add(DeploymentSettingsUi.hint("Skip these local files and folders during deployment. Excluding a folder also skips its contents."), BorderLayout.NORTH)
+            add(bar, BorderLayout.CENTER)
+        }, BorderLayout.NORTH)
         val selectedPath = JBTextField().apply { isEditable = false; emptyText.text = "Select an exclusion to see its path" }
         table.selectionModel.addListSelectionListener { if (!it.valueIsAdjusting) selectedPath.text = exclusions.getOrNull(table.selectedRow).orEmpty() }
         val bottom = JPanel(BorderLayout(8, 0)); bottom.add(JLabel("Excluded path:"), BorderLayout.WEST); bottom.add(selectedPath, BorderLayout.CENTER)

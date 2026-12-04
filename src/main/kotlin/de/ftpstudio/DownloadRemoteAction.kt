@@ -46,8 +46,8 @@ class DownloadRemoteAction(actionText: String = "Download from Deployment Server
         when (profile.protocol) {
             "SFTP" -> RemoteSupport.withSftp(profile, password) { it.get(path, local) }
             "WebDAV" -> {
-                val relative = path.removePrefix(profile.rootPath).trimStart('/')
-                val base = RemoteSupport.webDavBase(profile).trimEnd('/') + "/" + relative
+                val relative = remote.trimStart('/')
+                val base = RemoteSupport.webDavBase(profile).trimEnd('/') + "/" + RemoteSupport.encodeWebDavPath(relative)
                 val req = HttpRequest.newBuilder(URI.create(base)).timeout(java.time.Duration.ofMinutes(5)).header("Authorization", RemoteSupport.basicAuth(profile, password)).GET().build()
                 val res = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build().send(req, HttpResponse.BodyHandlers.ofFile(java.nio.file.Path.of(local)))
                 check(res.statusCode() in 200..299) { "WebDAV download failed: HTTP ${res.statusCode()}" }

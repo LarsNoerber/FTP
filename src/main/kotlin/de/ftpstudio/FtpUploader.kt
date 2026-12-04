@@ -62,6 +62,7 @@ object FtpUploader {
         }
         val uploaded = mutableListOf<UploadedFile>()
         val client: FTPClient = if (profile.protocol == "FTPS") FTPSClient(false) else FTPClient()
+        client.setAutodetectUTF8(true)
         try {
             checkTransferEnabled(isCancelled)
             client.connectTimeout = 10_000

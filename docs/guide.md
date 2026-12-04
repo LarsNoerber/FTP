@@ -5,6 +5,12 @@ title: FTP Deploy User Guide
 
 # FTP Deploy User Guide
 
+Updated for **26.12.024** (December 4, 2026).
+
+The settings sidebar has **Add** and **Remove** above the server-profile list. Connection fields are grouped into Server, Authentication and Deployment sections. Mapping Add/Remove controls are above the mapping table; exclusion controls are above their list. Color settings offer **Choose...**, a live swatch and six-digit RGB hex input. Apply saves edits and Reset restores saved values.
+
+The status indicator and its ON/OFF menu row follow the active protocol: **FTP**, **FTPS**, **SFTP** or **WebDAV**, for example **WebDAV Deploy: ON** and **WebDAV off**. References to FTP labels below also apply to these protocol-specific labels.
+
 FTP Deploy lets you move project files between Android Studio and an FTP, FTPS, SFTP, or WebDAV server. Configure one or more server profiles, map local folders to remote destinations, then upload selected files or review differences before uploading.
 
 ## 1. Configure a server profile
@@ -15,7 +21,7 @@ FTP Deploy lets you move project files between Android Studio and an FTP, FTPS, 
 4. Choose **Test Connection** to check authentication and access to the configured root.
 5. Click **Apply** to save the profile.
 
-The compact **FTP** indicator at the bottom of the IDE opens the deployment menu. Hover over it for the active profile name and connection status. The profile uses a selection circle; clicking the active profile keeps the popup open without starting another check. Selecting a different profile switches the target and starts connection and mapped-file checks while deployment is enabled.
+The compact protocol indicator (**FTP**, **FTPS**, **SFTP** or **WebDAV**) at the bottom of the IDE opens the deployment menu. Hover over it for the active profile name and connection status. The profile uses a selection circle; clicking the active profile keeps the popup open without starting another check. Selecting a different profile switches the target and starts connection and mapped-file checks while deployment is enabled.
 
 The connection indicator is green after a successful connection, amber during a connection check, red when offline or a check fails, and gray when deployment is disabled. A successful check is a snapshot, not a continuously open connection. Failure tooltips show categories such as login failure or timeout without exposing raw server responses.
 
@@ -99,18 +105,30 @@ These actions use the active profile. Uploads overwrite corresponding remote fil
 
 ## 8. Pause deployment connections
 
-Click the **FTP** status-bar indicator and click **FTP Deploy: ON** to turn deployment off. The label changes to **FTP off**. While disabled, automatic server checks are discarded and new connection tests, uploads, downloads, browsing, and synchronization are blocked. The setting persists across IDE restarts. A network request already in progress may finish before it stops.
+Click the **FTP** status-bar indicator and click **SFTP Deploy: ON** to turn deployment off. The label changes to the protocol followed by **off**. While disabled, automatic server checks are discarded and new connection tests, uploads, downloads, browsing, and synchronization are blocked. The setting persists across IDE restarts. A network request already in progress may finish before it stops.
 
-Click **FTP Deploy: OFF** in the same menu to resume server checks and deployment actions. The full row is clickable. **Deployment Settings...** opens the plugin settings.
+Click **SFTP Deploy: OFF** in the same menu to resume server checks and deployment actions. The full row is clickable. **Deployment Settings...** opens the plugin settings.
 
 ## 9. Choose a protocol
 
 - **FTP** sends credentials and file contents without encryption. Use it only on a trusted network.
 - **FTPS** protects the FTP connection and transfer data with TLS.
-- **SFTP** uses SSH and the IDE's known-hosts configuration to verify the server host key.
+- **SFTP** uses SSH and the IDE process user's `~/.ssh/known_hosts` file to verify the server host key.
 - **WebDAV** uses HTTPS by default. If you enter an `http://` address, the connection is not encrypted.
 
 Use a server root that already exists. Configure mappings and exclusions carefully: deployments overwrite matching remote files. The plugin does not offer remote conflict merging or automatic deletion of remote-only files.
+
+## WebDAV configuration
+
+For `https://cloud.example.com/remote.php/dav/files/alice/FTP-Deploy-Test/`, set Protocol to WebDAV, Host to `cloud.example.com`, Web server URL to `https://cloud.example.com`, and Root path to `/remote.php/dav/files/alice/FTP-Deploy-Test/`. Supply the account username and password or app password. A mapping destination of `/` uploads into that root. Use your server's actual WebDAV endpoint.
+
+WebDAV joins Web server URL (or Host when the URL is blank) and Root path. Do not duplicate the root in both fields. A missing scheme defaults to HTTPS. Put custom ports in the URL, such as `https://cloud.example.com:8443`; the separate Port field is not used for WebDAV. Spaces, Unicode and literal plus signs are supported in transferred file names.
+
+## Local verification and remaining limitations
+
+Repeatable tests call the plugin against loopback SFTP, FTPS and HTTP/HTTPS WebDAV servers. They check authentication, missing roots, nested paths, empty files, special characters, 8 MiB binary round trips, content comparison, exclusions, mapping precedence, cancellation checkpoints, stopped servers, HTTP failures, incorrect verification sizes, truncated downloads and request timeout. HTTPS checks cover rejected trust, a mismatched hostname and a trusted certificate. See the [README](https://github.com/LarsNoerber/FTP#local-protocol-integration-checks) for commands.
+
+FTPS round trips passed with a TLS 1.2 server requiring encrypted control and data connections. TLS 1.3 showed intermittent transfer-completion timeouts with the local Java/pyOpenSSL combination and remains unresolved. FTPS certificate/hostname validation, every server implementation, immediate interruption of every blocking library call and the live IDE interface are not established by these checks. The full declared IDE range has not been validated with Plugin Verifier.
 
 ## Privacy and support
 

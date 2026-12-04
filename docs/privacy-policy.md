@@ -41,7 +41,7 @@ The plugin connects to the server in the active profile when you:
 - run Sync Check or choose Resync from the status-bar menu; or
 - open a project, apply deployment settings, switch the active profile, include previously excluded files, or enable deployment again, which can trigger a background comparison of mapped, non-excluded files.
 
-The background comparison can read remote file contents for SHA-256 comparison. It is limited to configured mappings and exclusions, but it can run without a separate confirmation each time after a project is opened or deployment settings change. Use **FTP Deploy: ON/OFF** in the status-bar menu to block new checks and deployment requests. This setting persists across IDE restarts; an in-progress request may finish before it stops. Removing or clearing the relevant server profile or mappings also prevents those comparisons. Clicking an already active profile does not start a new check. The pending-upload count uses local file state and does not itself contact the server. Upload after save is a separate profile setting that is off unless enabled.
+The background comparison can read remote file contents for SHA-256 comparison. It is limited to configured mappings and exclusions, but it can run without a separate confirmation each time after a project is opened or deployment settings change. Use **SFTP Deploy: ON/OFF** in the status-bar menu to block new checks and deployment requests. This setting persists across IDE restarts; an in-progress request may finish before it stops. Removing or clearing the relevant server profile or mappings also prevents those comparisons. Clicking an already active profile does not start a new check. The pending-upload count uses local file state and does not itself contact the server. Upload after save is a separate profile setting that is off unless enabled.
 
 Depending on the operation, the configured server may receive or observe your IP address, connection time, protocol, username, authentication data, requested paths and filenames, directory listings, file sizes, file contents, and protocol commands. Uploads send the selected file contents. Downloads and comparisons receive remote file contents. Listing, existence checks, and post-upload size verification exchange paths and file metadata. The plugin does not send this information to the publisher.
 
@@ -49,12 +49,18 @@ Depending on the operation, the configured server may receive or observe your IP
 
 - **FTP** does not encrypt credentials, commands, or file contents. Anyone able to observe the connection may be able to read them.
 - **FTPS** uses TLS for the FTP connection and protected data channel.
-- **SFTP** uses SSH and the IDE user's known-hosts configuration to verify the server host key; password authentication is used by this plugin.
+- **SFTP** uses SSH and the IDE process user's local `~/.ssh/known_hosts` file to verify the server host key; password authentication is used by this plugin.
 - **WebDAV** uses HTTPS when the configured URL uses HTTPS or has no scheme. If you explicitly configure HTTP, credentials and content are not protected by TLS.
 
 You are responsible for choosing a suitable protocol and verifying the server and destination. The server operator may retain its own access, authentication, and transfer logs under its own policy.
 
 ## 4. Logs, diagnostics, and telemetry
+
+### Optional developer integration tests
+
+The source repository includes optional tests that start SFTP, FTPS and WebDAV servers bound to loopback addresses on the developer computer. They are development tools and are not bundled plugin services or started during ordinary plugin use. They generate temporary test credentials, SSH keys, a TLS certificate and test files, copy server diagnostics into the local build directory and stop their server processes after testing. Test reports and diagnostics may contain local paths and the fixed test username. Preparing these tests downloads Python and Gradle dependencies from their respective package repositories. The tests do not use saved deployment profiles or production credentials.
+
+The visual color picker and protocol-dependent status labels process settings locally and do not contact an external service. The deployment switch is labeled for the active protocol, for example **SFTP Deploy: ON/OFF** or **WebDAV Deploy: ON/OFF**, with the same connection-blocking behavior described above.
 
 The plugin contains no advertising, analytics, or telemetry feature, and it does not send usage statistics or diagnostic reports to the publisher. It does not contact a publisher-operated service during ordinary plugin use.
 

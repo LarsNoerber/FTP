@@ -1,5 +1,5 @@
 Name: FTP Deploy
-Version: 26.12.019
+Version: 26.12.024
 Short description: Deploy mapped files with FTP, FTPS, SFTP or WebDAV; upload changes and review server differences.
 Suggested category: Deployment
 Suggested tags, if offered: FTP, SFTP, WebDAV, Deployment

@@ -111,6 +111,7 @@ internal object MappingComparator {
             }
             else -> {
                 val ftp: FTPClient = if (profile.protocol == "FTPS") FTPSClient(false) else FTPClient()
+                ftp.setAutodetectUTF8(true)
                 try {
                     ftp.connectTimeout = 10_000; ftp.defaultTimeout = 30_000; ftp.dataTimeout = Duration.ofSeconds(30)
                     ftp.connect(profile.host, profile.port)
