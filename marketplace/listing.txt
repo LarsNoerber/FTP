@@ -1,15 +1,17 @@
 Name: FTP Deploy
-Version: 0.3.17
+Version: 26.12.001
 Short description: Upload website files with folder mappings and review content changes before deployment.
 Suggested category: Deployment
 Suggested tags, if offered: FTP, SFTP, WebDAV, Deployment
 Primary language: English
-Vendor: NOT SET - choose before submission.
-Support contact / website: NOT SET.
-License / EULA: NOT SET - choose before submission; no license is granted by this draft.
+Vendor: LarsNoerber
+Support website: https://github.com/LarsNoerber/FTP/issues
+License: MIT for FTP Deploy project code; third-party dependencies retain their own licenses.
+Pricing: Free.
 
 Use description.html as the detailed description and change-notes.html as the release notes.
+The active plugin icon is Neon Gate (concept 07), packaged as light- and dark-theme SVG artwork. It combines an upload arrow with a cyan-violet gateway to represent deployment from project to server. The remaining concepts in design/icon-drafts are unused alternatives.
 The screenshots and informational images belong in the Marketplace media gallery.
 Do not advertise compatibility as tested across the entire declared build range. Compilation targets 2025.3.4; the declared range remains 251 through 263.* and has not been validated with Plugin Verifier.
 
-Before submission: set publisher details and choose a license/EULA, perform compatibility verification and a clean-IDE smoke check, and confirm the protocol features you intend to advertise. Marketplace upload and publication have not been performed.
+Before submission: perform compatibility verification and a clean-IDE smoke check, and confirm the protocol features you intend to advertise. Marketplace upload and publication have not been performed.

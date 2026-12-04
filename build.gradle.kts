@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "de.ftpstudio"
-version = "0.3.17"
+version = "26.12.001"
 
 dependencies {
     // Android Studio is based on the IntelliJ Platform. Compile against its 2025.3 baseline.
@@ -13,7 +13,11 @@ dependencies {
     implementation("com.hierynomus:sshj:0.41.2")
 }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+    jvmToolchain(21)
+    // Use JVM interface defaults instead of generating legacy delegation methods.
+    compilerOptions { jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY) }
+}
 
 intellijPlatform {
     pluginConfiguration {

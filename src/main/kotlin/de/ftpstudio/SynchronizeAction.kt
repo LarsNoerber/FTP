@@ -15,7 +15,7 @@ class SynchronizeAction : AnAction("Synchronize with Deployment Server…") {
         val password = FtpSettings.instance.password() ?: ""
         val localRoot = Messages.showInputDialog(project, "Local directory:", "Synchronize", null, project.basePath ?: "", null) ?: return
         val remoteRoot = Messages.showInputDialog(project, "Remote directory relative to server root:", "Synchronize", null, ".", null) ?: return
-        val direction = Messages.showChooseDialog(project, "Choose synchronization direction.", "Synchronize", null, arrayOf("Upload local to server", "Download server to local"), "Upload local to server")
+        val direction = DeploymentChoiceDialog.choose(project, "Choose synchronization direction.", "Synchronize", listOf("Upload local to server", "Download server to local"))
         if (direction < 0) return
         object : Task.Backgroundable(project, "Synchronizing ${profile.name}", true) {
             override fun run(indicator: ProgressIndicator) {

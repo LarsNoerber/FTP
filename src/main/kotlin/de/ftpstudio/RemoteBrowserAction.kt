@@ -23,7 +23,7 @@ class RemoteBrowserAction : AnAction("Browse Deployment Server…") {
                         val entries = list(profile, password, path)
                         val names = listOf("../") + entries.map { if (it.directory) "${it.name}/" else it.name }
                         val choice = onEdt {
-                            Messages.showChooseDialog(project, "Remote directory: $path", "Browse ${profile.name}", null, names.toTypedArray(), names.first())
+                            DeploymentChoiceDialog.choose(project, "Remote directory: $path", "Browse ${profile.name}", names)
                         }
                         if (choice < 0) break
                         if (choice == 0) path = path.trimEnd('/').substringBeforeLast('/', "").ifBlank { "/" }.let { "$it/" }

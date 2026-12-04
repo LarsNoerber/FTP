@@ -24,7 +24,7 @@ class DeploymentFileState : PersistentStateComponent<DeploymentFileState.History
     data class Stamp(var timestamp: Long = 0, var length: Long = 0, var recordedAt: Long = 0, var source: String = "upload")
     data class History(var files: MutableMap<String, Stamp> = mutableMapOf(),
         var enabled: Boolean = true, var folders: Boolean = true,
-        var newColor: String = "E5A34B", var changedColor: String = "75BEFF", var failedColor: String = "F27575")
+        var newColor: String = "E5A34B", var changedColor: String = "75BEFF", var failedColor: String = "F27575", var excludedColor: String = "969696")
     enum class Status { CLEAN, NEW, CHANGED, FAILED }
     private val remoteDifferences = java.util.concurrent.ConcurrentHashMap<String, Status>()
     private val failures = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -58,9 +58,9 @@ class DeploymentFileState : PersistentStateComponent<DeploymentFileState.History
     }
     @Synchronized fun uploaded(file: VirtualFile, profile: FtpSettings.Profile): Stamp? = history.files[key(file, profile)]
 
-    fun record(file: VirtualFile, profile: FtpSettings.Profile, stamp: Stamp) {
+    fun record(file: VirtualFile, profile: FtpSettings.Profile, stamp: Stamp, refreshView: Boolean = true) {
         synchronized(this) { history.files[key(file, profile)] = stamp.copy(recordedAt = System.currentTimeMillis()); failures.remove(key(file, profile)); remoteDifferences.remove(key(file, profile)) }
-        refresh()
+        if (refreshView) refresh()
     }
 
     @Synchronized fun appearance() = history.copy(files = mutableMapOf())
@@ -85,9 +85,9 @@ class DeploymentFileState : PersistentStateComponent<DeploymentFileState.History
 
     fun failureReason(file: VirtualFile, profile: FtpSettings.Profile): String? = failures[key(file, profile)]
 
-    fun observedDifference(file: VirtualFile, profile: FtpSettings.Profile, status: Status) {
+    fun observedDifference(file: VirtualFile, profile: FtpSettings.Profile, status: Status, refreshView: Boolean = true) {
         remoteDifferences[key(file, profile)] = status
-        refresh()
+        if (refreshView) refresh()
     }
 
     fun status(file: VirtualFile, profile: FtpSettings.Profile): Status {
@@ -101,21 +101,35 @@ class DeploymentFileState : PersistentStateComponent<DeploymentFileState.History
     fun folderStatus(folder: VirtualFile, profile: FtpSettings.Profile): Status? {
         val cacheKey = profile.id + ":" + folder.path
         folderCache[cacheKey]?.let { return it }
-        if (folderRequests.add(cacheKey)) {
+        val mapping = FtpUploader.matchingMapping(folder, profile) ?: return null
+        val mappingRoot = com.intellij.openapi.vfs.LocalFileSystem.getInstance()
+            .findFileByPath(mapping.localPath.replace('\\', '/')) ?: return null
+        val requestKey = profile.id + ":" + mappingRoot.path
+        if (folderRequests.add(requestKey)) {
             val generation = revision.get()
             val snapshot = profile.copy(mappings = profile.mappings.map { it.copy() }.toMutableList(),
                 excludedPaths = profile.excludedPaths.toMutableList())
             ApplicationManager.getApplication().executeOnPooledThread {
                 try {
-                    var result = Status.CLEAN
-                    for (file in FtpUploader.candidates(folder, snapshot)) {
+                    val summaries = mutableMapOf<String, Status>()
+                    val files = FtpUploader.candidates(mappingRoot, snapshot) { directory ->
+                        if (FtpUploader.matchingMapping(directory, snapshot) != null)
+                            summaries.putIfAbsent(profile.id + ":" + directory.path, Status.CLEAN)
+                    }
+                    for (file in files) {
                         if (FtpUploader.matchingMapping(file, snapshot) == null) continue
                         val status = status(file, snapshot)
-                        if (status.ordinal > result.ordinal) result = status
+                        var parent = file.parent
+                        while (parent != null && FtpUploader.matchingMapping(parent, snapshot) != null) {
+                            val key = profile.id + ":" + parent.path
+                            val previous = summaries[key] ?: Status.CLEAN
+                            if (status.ordinal > previous.ordinal) summaries[key] = status
+                            parent = parent.parent
+                        }
                     }
-                    if (revision.get() == generation) folderCache[cacheKey] = result
+                    if (revision.get() == generation) folderCache.putAll(summaries)
                 } finally {
-                    folderRequests.remove(cacheKey)
+                    folderRequests.remove(requestKey)
                     repaint()
                 }
             }
@@ -160,22 +174,20 @@ class DeploymentNodeDecorator : ProjectViewNodeDecorator {
         if (!file.isValid || !file.isInLocalFileSystem) return
         val settings = FtpSettings.instance.state
         val profile = settings.profiles.firstOrNull { it.id == settings.selectedProfileId } ?: return
-        if (profile.host.isBlank()) return
+        if (profile.host.isBlank() || FtpUploader.matchingMapping(file, profile) == null) return
         val tracker = DeploymentFileState.instance
         val appearance = tracker.appearance()
         if (!appearance.enabled) return
-        val status = if (file.isDirectory) {
-            if (!appearance.folders || FtpUploader.isExcluded(file, profile)) return
-            val prefix = file.path.replace('\\', '/').trimEnd('/') + "/"
-            val ignoreCase = java.io.File.separatorChar == '\\'
-            if (FtpUploader.matchingMapping(file, profile) == null && profile.mappings.none {
-                it.localPath.replace('\\', '/').startsWith(prefix, ignoreCase)
-            }) return
-            tracker.folderStatus(file, profile) ?: return
-        } else {
-            if (FtpUploader.matchingMapping(file, profile) == null || FtpUploader.isExcluded(file, profile)) return
-            tracker.status(file, profile)
+        if (FtpUploader.isExcluded(file, profile)) {
+            data.tooltip = "FTP Deploy: Excluded from deployment | Profile: ${profile.name}"
+            data.forcedTextForeground = runCatching { java.awt.Color(Integer.parseInt(appearance.excludedColor, 16)) }
+                .getOrDefault(JBColor.GRAY)
+            return
         }
+        val status = if (file.isDirectory) {
+            if (!appearance.folders) return
+            tracker.folderStatus(file, profile) ?: return
+        } else tracker.status(file, profile)
         val label = when (status) {
             DeploymentFileState.Status.NEW -> "Missing on server or not yet verified"
             DeploymentFileState.Status.CHANGED -> "Modified since last upload or comparison"

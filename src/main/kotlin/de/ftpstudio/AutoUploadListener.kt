@@ -18,7 +18,7 @@ class AutoUploadListener : FileDocumentManagerListener {
         } ?: return
         val current = FtpSettings.instance.ensureProfile()
         if (!current.uploadOnSave || current.host.isBlank()) return
-        if (FtpUploader.matchingMapping(file, current) == null) return
+        if (FtpUploader.matchingMapping(file, current) == null || FtpUploader.isExcluded(file, current)) return
         val profile = current.copy(mappings = current.mappings.map { it.copy() }.toMutableList(),
             excludedPaths = current.excludedPaths.toMutableList())
         val password = FtpSettings.instance.password(current) ?: ""

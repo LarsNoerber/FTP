@@ -133,7 +133,7 @@ private class FtpStatusWidget : CustomStatusBarWidget {
         popup.add(JMenuItem("Deployment Settings…").apply {
             addActionListener {
                 val project = ProjectManager.getInstance().openProjects.firstOrNull { !it.isDisposed }
-                ShowSettingsUtil.getInstance().showSettingsDialog(project, "de.ftpstudio.settings")
+                ShowSettingsUtil.getInstance().showSettingsDialog(project, FtpSettingsConfigurable::class.java)
             }
         })
         popup.show(component, 0, component.height)

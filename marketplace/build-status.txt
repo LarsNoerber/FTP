@@ -1,10 +1,9 @@
-Release: 0.3.17
+﻿Release: 26.12.001
 Build command: .\gradlew.bat buildPlugin --console=plain
 Result: BUILD SUCCESSFUL
-Artifact: build/distributions/ftp-deploy-plugin-0.3.17.zip
-Contents inspected: ZIP integrity, packaged plugin descriptor ID and version.
-Automated tests: not run.
-UI and live FTP behavior: not verified for this release.
-Plugin Verifier: not run.
-Publication: not uploaded or published by this task.
-SHA-256: 24bddbfbb2ea3b470457dec3d1baac0455676154a5e1db450419e0937c504d9d
+Artifact: build/distributions/ftp-deploy-plugin-26.12.001.zip
+Package inspection: ZIP integrity confirmed; descriptor version 26.12.001; both Neon Gate theme icons are present.
+Automated tests: not run (not requested).
+Plugin Verifier and live UI: not run.
+Marketplace upload and acceptance: not performed.
+SHA-256: 537c391c0ca54b5bdce716891f63da66ff6604caea991876a112851d92731f56

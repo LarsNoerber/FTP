@@ -13,6 +13,10 @@ class ShowUploadStatusAction : AnAction(), DumbAware {
         val project = e.project ?: return
         val file = e.getData(CommonDataKeys.VIRTUAL_FILE) ?: return
         val profile = FtpSettings.instance.ensureProfile()
+        if (FtpUploader.isExcluded(file, profile)) {
+            Messages.showInfoMessage(project, "Excluded from deployment for profile ${profile.name}. Use Include in Deployment or edit Excluded Paths in deployment settings.", "Upload Status")
+            return
+        }
         if (file.isDirectory || FtpUploader.matchingMapping(file, profile) == null) {
             Messages.showInfoMessage(project, "This file has no deployment mapping.", "Upload Status"); return
         }

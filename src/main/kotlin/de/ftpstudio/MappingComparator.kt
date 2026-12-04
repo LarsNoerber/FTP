@@ -26,7 +26,7 @@ internal object MappingComparator {
             if (!isCurrent()) throw com.intellij.openapi.progress.ProcessCanceledException()
             if (remoteHash == null) {
                 differences.add(Difference(file, target, status))
-                DeploymentFileState.instance.observedDifference(file, profile, DeploymentFileState.Status.NEW)
+                DeploymentFileState.instance.observedDifference(file, profile, DeploymentFileState.Status.NEW, refreshView = false)
             }
             else {
                 val before = DeploymentFileState.capture(file)
@@ -34,18 +34,20 @@ internal object MappingComparator {
                 if (!isCurrent()) throw com.intellij.openapi.progress.ProcessCanceledException()
                 if (!localHash.contentEquals(remoteHash)) {
                     differences.add(Difference(file, target, "Changed"))
-                    DeploymentFileState.instance.observedDifference(file, profile, DeploymentFileState.Status.CHANGED)
+                    DeploymentFileState.instance.observedDifference(file, profile, DeploymentFileState.Status.CHANGED, refreshView = false)
                 } else if (before == DeploymentFileState.capture(file))
-                    DeploymentFileState.instance.record(file, profile, before.copy(source = "comparison"))
+                    DeploymentFileState.instance.record(file, profile, before.copy(source = "comparison"), refreshView = false)
             }
         }
         indicator.isIndeterminate = false
-        fun progress(index: Int, file: VirtualFile) {
+        fun progress(index: Int) {
             indicator.checkCanceled()
             if (!isCurrent()) throw com.intellij.openapi.progress.ProcessCanceledException()
-            indicator.text = "Comparing ${file.path}"
-            indicator.fraction = index.toDouble() / files.size.coerceAtLeast(1)
+            indicator.text = "Comparing ${files.size} mapped files"
+            indicator.text2 = "${index + 1} of ${files.size}"
+            indicator.fraction = (index + 1).toDouble() / files.size.coerceAtLeast(1)
         }
+        try {
         when (profile.protocol) {
             "SFTP" -> {
                 val ssh = SSHClient()
@@ -54,7 +56,7 @@ internal object MappingComparator {
                     ssh.connect(profile.host, profile.port); ssh.authPassword(profile.username, password)
                     ssh.newSFTPClient().use { sftp ->
                         files.forEachIndexed { index, file ->
-                            progress(index, file)
+                            progress(index)
                             val temp = Files.createTempFile("ftp-sync-", ".tmp")
                             try {
                                 try { sftp.get(FtpUploader.targetPath(file, profile), temp.toString()) }
@@ -75,7 +77,7 @@ internal object MappingComparator {
                 val auth = Base64.getEncoder().encodeToString("${profile.username}:$password".toByteArray())
                 val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
                 files.forEachIndexed { index, file ->
-                    progress(index, file)
+                    progress(index)
                     val path = FtpUploader.targetPath(file, profile).split('/').filter { it.isNotBlank() }
                         .joinToString("/") { java.net.URLEncoder.encode(it, Charsets.UTF_8).replace("+", "%20") }
                     val request = HttpRequest.newBuilder(URI.create("$base/$path")).timeout(Duration.ofMinutes(5))
@@ -118,7 +120,7 @@ internal object MappingComparator {
                         return listing
                     }
                     files.forEachIndexed { index, file ->
-                        progress(index, file)
+                        progress(index)
                         val relative = FtpUploader.targetPath(file, profile, "")
                         val entry = entries(relative.substringBeforeLast('/', ""))?.firstOrNull { it.name == relative.substringAfterLast('/') }
                         if (entry == null) inspect(file, null)
@@ -137,6 +139,11 @@ internal object MappingComparator {
                     }
                 } finally { if (ftp.isConnected) ftp.disconnect() }
             }
+        }
+        } finally {
+            // A whole server comparison can touch thousands of files. Refresh the tree once,
+            // after the pass, instead of invalidating folder summaries for every file.
+            DeploymentFileState.refresh()
         }
         return differences
     }

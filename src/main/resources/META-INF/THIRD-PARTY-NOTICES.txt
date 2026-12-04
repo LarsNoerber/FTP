@@ -1,0 +1,34 @@
+FTP Deploy - Third-Party Notices
+
+FTP Deploy is distributed free of charge. The FTP Deploy project code is
+licensed under the MIT License (see LICENSE.txt). Bundled dependencies retain
+their own licenses and copyright notices; this file does not relicense them.
+The dependency JARs are distributed unmodified.
+
+Bundled runtime dependencies and corresponding files under META-INF/licenses/:
+
+- commons-net 3.12.0 (FTP/FTPS), Apache-2.0:
+  commons-net-3.12.0/LICENSE.txt and NOTICE.txt
+  https://commons.apache.org/proper/commons-net/
+- commons-io 2.20.0 (I/O utilities), Apache-2.0:
+  commons-io-2.20.0/LICENSE.txt and NOTICE.txt
+  https://commons.apache.org/proper/commons-io/
+- sshj 0.41.2 (SSH/SFTP), Apache-2.0 plus included third-party notices:
+  sshj-0.41.2/LICENSE.txt, LICENSE_HEADER.txt, NOTICE.txt and BCrypt-NOTICE.txt
+  NOTICE.txt includes the upstream Apache MINA SSHD, JCraft and Bouncy Castle
+  notices. BCrypt-NOTICE.txt retains Damien Miller's ISC-style license.
+  https://github.com/hierynomus/sshj/tree/v0.41.2
+- bcprov-jdk18on, bcpkix-jdk18on and bcutil-jdk18on 1.84 (cryptography),
+  Bouncy Castle License (MIT-style): bouncycastle-1.84/LICENSE.html
+  https://github.com/bcgit/bc-java/tree/r1rv84
+- slf4j-api 2.0.17 (logging API), MIT:
+  slf4j-api-2.0.17/LICENSE.txt
+  https://www.slf4j.org/
+- asn-one 0.6.0 (ASN.1 parsing), Apache-2.0:
+  asn-one-0.6.0/LICENSE.txt and COPYRIGHT.txt
+  https://github.com/hierynomus/asn-one/tree/v0.6.0
+
+The complete original texts are provided in the listed files.
+SOURCES.json records where each license or notice was obtained.
+These notices apply to third-party components, not to the licensing of the
+FTP Deploy project code. No endorsement by their authors is implied.

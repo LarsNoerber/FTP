@@ -19,11 +19,15 @@ object FtpUploader {
         return uploadFiles(listOf(selection), profile, password, isCancelled, onFile)
     }
 
-    internal fun candidates(selection: VirtualFile, profile: FtpSettings.Profile): List<VirtualFile> =
-        mutableListOf<VirtualFile>().also { collect(selection, profile, it) }
+    internal fun candidates(selection: VirtualFile, profile: FtpSettings.Profile,
+                            onDirectory: ((VirtualFile) -> Unit)? = null): List<VirtualFile> =
+        mutableListOf<VirtualFile>().also { collect(selection, profile, it, onDirectory) }
 
     internal fun uploadFiles(selections: List<VirtualFile>, profile: FtpSettings.Profile, password: String,
         isCancelled: () -> Boolean, onFile: (VirtualFile, Int, Int) -> Unit): List<UploadedFile> {
+        require(selections.isNotEmpty() && selections.all {
+            it.isValid && it.isInLocalFileSystem && matchingMapping(it, profile) != null
+        }) { "Upload selection is outside the configured local mapping folders. No files were uploaded." }
         var current: VirtualFile? = null
         try {
             return performUpload(selections, profile, password, isCancelled) { file, index, total ->
@@ -227,9 +231,13 @@ object FtpUploader {
         return false
     }
 
-    private fun collect(file: VirtualFile, profile: FtpSettings.Profile, into: MutableList<VirtualFile>) {
+    private fun collect(file: VirtualFile, profile: FtpSettings.Profile, into: MutableList<VirtualFile>,
+                        onDirectory: ((VirtualFile) -> Unit)? = null) {
         if (isExcluded(file, profile)) return
-        if (file.isDirectory) file.children.forEach { collect(it, profile, into) } else if (file.isValid) into.add(file)
+        if (file.isDirectory) {
+            onDirectory?.invoke(file)
+            file.children.forEach { collect(it, profile, into, onDirectory) }
+        } else if (file.isValid) into.add(file)
     }
 
     private fun normalize(path: String) = path.replace('\\', '/').trimEnd('/')

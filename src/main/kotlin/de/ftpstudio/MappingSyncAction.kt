@@ -27,7 +27,11 @@ class MappingSyncAction : AnAction(), DumbAware {
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        e.presentation.isEnabled = e.project != null && selectedFolder(e) != null
+        val state = FtpSettings.instance.state
+        val profile = state.profiles.firstOrNull { it.id == state.selectedProfileId }
+        val folder = selectedFolder(e)
+        e.presentation.isEnabled = e.project != null && profile != null && folder != null &&
+            FtpUploader.matchingMapping(folder, profile) != null && !FtpUploader.isExcluded(folder, profile)
     }
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
@@ -36,6 +40,10 @@ class MappingSyncAction : AnAction(), DumbAware {
             return
         }
         val original = FtpSettings.instance.ensureProfile()
+        if (FtpUploader.matchingMapping(folder, original) == null || FtpUploader.isExcluded(folder, original)) {
+            Messages.showInfoMessage(project, "Select a non-excluded folder within the active profile's mapping folders.", "Sync Check")
+            return
+        }
         val profile = original.copy(mappings = original.mappings.map { it.copy() }.toMutableList(),
             excludedPaths = original.excludedPaths.toMutableList())
         val mappings = profile.mappings.filter { it.localPath.isNotBlank() }

@@ -22,10 +22,16 @@ open class UploadFileAction(private val changedOnly: Boolean = false) : AnAction
     override fun getActionUpdateThread() = com.intellij.openapi.actionSystem.ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        // Keep the action available in both editor and project-view contexts.
-        // actionPerformed still validates that a file can actually be resolved.
-        e.presentation.isEnabled = e.project != null && (!changedOnly || selectedFiles(e).any { it.isValid && it.isInLocalFileSystem })
+        val settings = FtpSettings.instance.state
+        val profile = settings.profiles.firstOrNull { it.id == settings.selectedProfileId }
+        val files = selectedFiles(e)
+        e.presentation.isEnabled = e.project != null && profile != null && profile.host.isNotBlank() &&
+            files.isNotEmpty() && files.all { uploadable(it, profile) }
     }
+
+    private fun uploadable(file: VirtualFile, profile: FtpSettings.Profile) =
+        file.isValid && file.isInLocalFileSystem && FtpUploader.matchingMapping(file, profile) != null &&
+            !FtpUploader.isExcluded(file, profile)
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
@@ -34,6 +40,12 @@ open class UploadFileAction(private val changedOnly: Boolean = false) : AnAction
             return
         }
         val original = FtpSettings.instance.ensureProfile()
+        val selections = selectedFiles(e)
+        if (selections.isEmpty() || selections.any { !uploadable(it, original) }) {
+            Messages.showInfoMessage(project,
+                "Select only non-excluded local files or folders within the active profile's mapping folders. No files were uploaded.", "FTP Deploy")
+            return
+        }
         val profile = original.copy(mappings = original.mappings.map { it.copy() }.toMutableList(),
             excludedPaths = original.excludedPaths.toMutableList())
         val password = FtpSettings.instance.password(original) ?: ""
@@ -43,7 +55,6 @@ open class UploadFileAction(private val changedOnly: Boolean = false) : AnAction
         }
         com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().saveAllDocuments()
         val selected = file
-        val selections = if (changedOnly) selectedFiles(e) else listOf(selected)
         object : Task.Backgroundable(project, "Uploading ${selected.name} to ${profile.name}", true) {
             override fun run(indicator: ProgressIndicator) {
                 try {
@@ -51,7 +62,7 @@ open class UploadFileAction(private val changedOnly: Boolean = false) : AnAction
                     val files = if (changedOnly) selections.flatMap { FtpUploader.candidates(it, profile) }.distinctBy { it.path }.filter {
                         FtpUploader.matchingMapping(it, profile) != null &&
                             DeploymentFileState.instance.status(it, profile) != DeploymentFileState.Status.CLEAN
-                    } else listOf(selected)
+                    } else selections
                     if (files.isEmpty()) {
                         com.intellij.openapi.application.invokeLater {
                             if (!project.isDisposed) Messages.showInfoMessage(project, "No pending uploads in the selection.", "FTP Deploy")

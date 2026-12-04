@@ -41,7 +41,21 @@ class DeploymentServerCheck {
                         if (next.project.isDisposed) continue
                         try {
                             val password = FtpSettings.instance.password(next.profile).orEmpty()
-                            val files = next.profile.mappings.filter { it.localPath.isNotBlank() }.flatMap { mapping ->
+                            indicator.isIndeterminate = true
+                            indicator.text = "Scanning mapped folders"
+                            val ignoreCase = java.io.File.separatorChar == '\\'
+                            val mappings = next.profile.mappings.filter { it.localPath.isNotBlank() }
+                                .distinctBy { pathKey(it.localPath, ignoreCase) }
+                            val roots = mappings.filter { mapping ->
+                                val path = mapping.localPath.replace('\\', '/').trimEnd('/')
+                                mappings.none { parent ->
+                                    if (parent === mapping) false else {
+                                        val parentPath = parent.localPath.replace('\\', '/').trimEnd('/')
+                                        path.startsWith("$parentPath/", ignoreCase) && parentPath.length < path.length
+                                    }
+                                }
+                            }
+                            val files = roots.flatMap { mapping ->
                                 indicator.checkCanceled()
                                 val folder = LocalFileSystem.getInstance().refreshAndFindFileByPath(mapping.localPath.replace('\\', '/'))
                                 if (folder == null) emptyList() else {
@@ -49,8 +63,12 @@ class DeploymentServerCheck {
                                     FtpUploader.candidates(folder, next.profile)
                                 }
                             }.distinctBy { it.path }
-                            if (files.isNotEmpty()) MappingComparator.compare(files, next.profile, password, indicator) {
-                                synchronized(this@DeploymentServerCheck) { next.generation == generation } && !next.project.isDisposed
+                            if (files.isNotEmpty()) {
+                                indicator.text = "Comparing ${files.size} files in mapped folders"
+                                indicator.text2 = null
+                                MappingComparator.compare(files, next.profile, password, indicator) {
+                                    synchronized(this@DeploymentServerCheck) { next.generation == generation } && !next.project.isDisposed
+                                }
                             }
                         } catch (cancel: com.intellij.openapi.progress.ProcessCanceledException) {
                             if (indicator.isCanceled) break
@@ -78,6 +96,8 @@ class DeploymentServerCheck {
     }
 
     companion object {
+        private fun pathKey(path: String, ignoreCase: Boolean) =
+            path.replace('\\', '/').trimEnd('/').let { if (ignoreCase) it.lowercase() else it }
         val instance: DeploymentServerCheck get() = ApplicationManager.getApplication().getService(DeploymentServerCheck::class.java)
         fun settingsChanged() {
             ProjectManager.getInstance().openProjects.firstOrNull { !it.isDisposed }?.let { instance.request(it, true) }

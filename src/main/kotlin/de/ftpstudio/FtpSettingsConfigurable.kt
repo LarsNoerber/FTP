@@ -266,7 +266,7 @@ class FtpSettingsConfigurable : Configurable {
                         val entries = RemoteBrowserAction().list(profile, secret, path).filter { it.directory }
                         val choices = listOf("Use this directory: $path", "../") + entries.map { "${it.name}/" }
                         val choiceTask = java.util.concurrent.FutureTask {
-                            Messages.showChooseDialog(null, "Remote directory: $path", "Choose Deployment Path", null, choices.toTypedArray(), choices[0])
+                            DeploymentChoiceDialog.choose(null, "Remote directory: $path", "Choose Deployment Path", choices)
                         }
                         javax.swing.SwingUtilities.invokeAndWait(choiceTask)
                         val choice = choiceTask.get()

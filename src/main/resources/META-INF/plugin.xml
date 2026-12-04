@@ -1,9 +1,11 @@
 <idea-plugin>
     <id>de.ftpstudio</id>
     <name>FTP Deploy</name>
+    <vendor url="https://github.com/LarsNoerber">LarsNoerber</vendor>
     <description><![CDATA[
 <p>Deploy website files directly from your IDE using FTP, FTPS, SFTP or WebDAV.</p>
 <p>FTP Deploy maps local folders to server destinations so you can publish individual files, upload directory trees, or compare a selected folder before sending changes.</p>
+<p>The Neon Gate icon represents files moving through a deployment gateway: its rising arrow signals upload, while the cyan-to-violet gate gives the plugin a distinctive, modern identity. The same artwork is tuned for light and dark IDE themes.</p>
 <h3>Deploy using folder mappings</h3>
 <ul><li>Manage multiple server profiles and test connections.</li><li>Map local source folders to destinations relative to a server root.</li><li>Upload files and folders recursively, create missing destination directories, and configure excluded paths.</li><li>Optionally upload mapped files after saving.</li></ul>
 <h3>Review changes before uploading</h3>
@@ -16,15 +18,11 @@
 <h3>Before you start</h3>
 <p>Configure a server under <b>Settings &gt; Tools &gt; FTP Deploy</b> and add a local folder mapping. The server root must already exist. Uploads overwrite existing destination files. Sync Check reads remote file contents and requires read access; large folders take longer to compare. Remote-only files are not deleted.</p>
 <p>SFTP connections use your known-hosts configuration. A remote interpreter, conflict merging and working Web URL actions are not included.</p>
+<p>FTP Deploy is free of charge. The project code is licensed under the MIT License. Bundled libraries retain their own licenses; license texts and third-party notices are included in the plugin.</p>
     ]]></description>
     <change-notes><![CDATA[
-<h3>0.3.17</h3>
-<ul>
-<li>Show deployment status colors for files and folders: normal theme foreground when up to date, orange for missing or unverified files, blue for differences, and red for failed uploads.</li>
-<li>Check mapped files against the server in the background on project startup, after applying deployment settings, and when switching profiles.</li>
-<li>Group context-menu commands under FTP Deploy. Upload Changed Files supports files, folders and multiple selections; Sync Check remains available through Find Action.</li>
-<li>Show upload status, destinations and recorded upload or comparison times, and allow deployment colors to be customized.</li>
-</ul>
+<h3>26.12.001</h3>
+<ul><li>Introduce the Neon Gate plugin icon for light and dark IDE themes.</li><li>Compare mapped project files in the background with one progress indicator and avoid rescanning every folder in the project tree.</li><li>Show comparison progress as file counts without displaying file paths.</li></ul>
     ]]></change-notes>
     <depends>com.intellij.modules.platform</depends>
 
@@ -51,6 +49,10 @@
     </applicationListeners>
 
     <actions>
+        <action id="de.ftpstudio.ExcludeFromDeploymentAction" class="de.ftpdeploy.DeploymentExclusionAction"
+            text="Exclude from Deployment" description="Exclude selected files or folders from this deployment profile" />
+        <action id="de.ftpstudio.IncludeInDeploymentAction" class="de.ftpdeploy.IncludeInDeploymentAction"
+            text="Include in Deployment" description="Remove explicit deployment exclusions for selected files or folders" />
         <action id="de.ftpstudio.UploadChangedFilesAction" class="de.ftpdeploy.UploadChangedFilesAction"
             text="Upload Changed Files" description="Upload only pending files from the selected files or folders, recursively including subfolders">
         </action>
@@ -92,6 +94,9 @@
             <reference ref="de.ftpstudio.UploadChangedFilesAction" />
             <separator />
             <reference ref="de.ftpstudio.ShowUploadStatusAction" />
+            <separator />
+            <reference ref="de.ftpstudio.ExcludeFromDeploymentAction" />
+            <reference ref="de.ftpstudio.IncludeInDeploymentAction" />
         </group>
     </actions>
 </idea-plugin>

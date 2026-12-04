@@ -10,7 +10,7 @@ Run the Gradle task `buildPlugin`, or from PowerShell:
 .\gradlew.bat buildPlugin
 ```
 
-The installable plugin ZIP is written to `build/distributions/ftp-deploy-plugin-0.3.17.zip`.
+The installable plugin ZIP is written to `build/distributions/ftp-deploy-plugin-26.12.001.zip`. Published builds are available on the [GitHub Releases page](https://github.com/LarsNoerber/FTP/releases).
 
 ## Install for a local test
 
@@ -63,17 +63,17 @@ Sync Check is scoped to the single local folder selected in the project tree, in
 
 ## Marketplace preparation
 
-The `marketplace/` folder contains the English listing description, release notes, draft listing fields and three 1280 x 800 feature diagrams. The diagrams are informational artwork, not screenshots. Plugin icons are included under `src/main/resources/META-INF/`.
+The `marketplace/` folder contains the English listing description, release notes, draft listing fields and three 1280 x 800 feature diagrams. The diagrams are informational artwork, not screenshots. The active **Neon Gate** icon pairs an upload arrow with an illuminated cyan-to-violet gateway, representing file deployment from project to server. Separate light- and dark-theme SVGs are included under `src/main/resources/META-INF/`; unused concepts remain in `design/icon-drafts/`.
 
 Open configuration under **Settings > Tools > FTP Deploy**. Fresh installations initialize a default profile before creating the settings view.
 
-The release ZIP is a local preparation artifact. Public publisher details and a license/EULA still need to be chosen before submission; compatibility across the declared 251?263.* range has not been validated with Plugin Verifier.
+The descriptor identifies LarsNoerber as vendor with a GitHub profile URL. The plugin is free of charge and its project code is MIT-licensed; compatibility across the declared 251–263.* range has not been validated with Plugin Verifier. See the [Privacy Policy](https://larsnoerber.github.io/FTP/privacy-policy.html) for the plugin's data practices.
 
 ## Deployment colors in the project tree
 
 Mapped, non-excluded files for the active server profile appear orange when no successful upload or matching comparison has been recorded, blue when locally modified since that point, and red after a failed upload attempt. A verified upload clears the pending color. Up-to-date mapped files use the normal tree foreground (white in a dark theme). Deployment colors take precedence over Git colors while deployment coloring is enabled.
 
-Folders also indicate pending files in their subfolders. Red takes precedence over blue, then orange. Folder summaries are computed in the background. Files outside mappings and excluded files retain their normal IDE appearance. Editing, saving, VFS file changes, uploads and profile/settings changes refresh the display.
+Folders also indicate pending files in their subfolders. Red takes precedence over blue, then orange. Folder summaries are computed in the background. Files outside mappings retain their normal IDE appearance. Excluded files and folders inside upload mappings appear gray by default. Editing, saving, VFS file changes, uploads and profile/settings changes refresh the display.
 
 Hover over a file or folder to see its deployment status and profile. File tooltips also show the destination and the time of the last recorded upload or matching comparison. **Show Upload Status** in the project context menu shows these details and, after a failed attempt, a safe error category with retry guidance. Full server responses are not retained; the original transfer dialog reports the error. Failure markers last for the current IDE session and clear after a successful upload or matching comparison.
 
@@ -91,10 +91,42 @@ Deployment actions are grouped under **FTP Deploy** in the project-tree and edit
 
 ## Automatic server checks
 
-On project startup, after applying deployment settings, and when switching the active profile in the status bar, the plugin compares all mapped, non-excluded local files against the active server in the background. Matching contents use the normal tree color (white in dark themes); missing remote files are orange and different contents are blue. These checks do not upload, download into the project, or delete files. Existing remote files are read for SHA-256 comparison, which requires read permissions and can transfer substantial data for large mappings. Checks across project windows are serialized; obsolete queued configurations are superseded. The progress task can be canceled.
+On project startup, after applying deployment settings, and when switching the active profile in the status bar, the plugin compares local files under the active profile's mapping folders against the server in one cancellable background task with a single progress indicator. Overlapping mappings are scanned from their outermost roots once, and excluded paths are skipped. Folder color summaries are also computed in the background from one scan per mapping root instead of rescanning every project-tree folder. Matching contents use the normal tree color (white in dark themes); missing remote files are orange and different contents are blue. These checks do not upload, download into the project, or delete files. Existing remote files are read for SHA-256 comparison, which requires read permissions and can transfer substantial data for large mappings. Checks across project windows are serialized; obsolete queued configurations are superseded.
 
 Colors reflect the last completed comparison until another check finishes. If a check fails, a notification explains that the displayed state may be stale. Changes made independently on the server between checks require another Sync Check, settings Apply or project restart. The previous default green pending color is migrated to orange; custom colors remain configurable.
 
 ## Changes in 0.3.17
 
 Adds persistent deployment history, file and folder colors, configurable colors, upload-status details, automatic background server comparison, and a grouped FTP Deploy context menu. Upload Changed Files supports individual files, folders and multiple selections. Sync Check remains available through Find Action. Up-to-date mapped files use the normal theme foreground, while missing or unverified files appear orange by default.
+
+## Changes in 0.3.18
+
+Remote browsing, mapping destination selection and synchronization direction use a shared list dialog instead of deprecated Messages selection dialogs. Kotlin compilation uses JVM interface defaults to avoid generated calls to obsolete decorator and status-widget overloads. The platform baseline and compatibility range are unchanged. The plugin descriptor includes LarsNoerber as vendor.
+
+## Exclude files and folders from deployment
+
+In the project-tree or editor context menu, choose **FTP Deploy > Exclude from Deployment** for selected files or folders. Multiple selections are supported. The action saves exact local paths in the active profile's existing Excluded Paths list, which persists across IDE restarts. Excluding a folder excludes its descendants. Existing exclusions and upload history are preserved. Future manual uploads, upload-on-save and server comparisons skip excluded items; already running operations can finish using their earlier settings snapshot. Exclusion does not delete local or remote files.
+
+Excluded files and folders inside upload mappings appear gray, including items excluded by a parent folder or a shared name rule. The tooltip identifies the exclusion and active profile. Customize the excluded color under **FTP Deploy Colors**. Disabling deployment colors also disables exclusion coloring.
+
+Choose **Include in Deployment** to remove exact-path exclusions for the selected items. If an item remains excluded by a parent or a shared name rule, the plugin explains where to adjust that rule without removing exclusions for unrelated items. Including files queues a background server check. Both actions are also reflected in **Settings > Tools > FTP Deploy > Excluded Paths**.
+
+## Status-bar settings shortcut
+
+Click the FTP status-bar indicator and choose **Deployment Settings...** to open **Tools > FTP Deploy** directly. The shortcut targets the registered configurable class, rather than searching for its internal ID as a display name.
+
+## Mapping scope of deployment colors
+
+All FTP Deploy colors and tooltips apply only to a configured local mapping folder and its descendants, including the gray exclusion color. Parent folders above mapping roots and files outside all mappings keep their standard IDE/Git appearance. Folder status colors are restricted to folders within mappings as well. A file outside mappings can still appear blue because it has uncommitted Git changes; this is independent of FTP Deploy.
+
+Uploads and Sync Check are disabled for selections outside the active profile's mappings, including parent folders above a mapping root. Upload actions also reject excluded items and mixed selections containing unmapped or excluded entries. Runtime validation rejects an out-of-mapping upload selection before connecting; it does not silently upload only a subset. Both upload commands accept multiple mapped selections.
+
+## License and third-party notices
+
+FTP Deploy is distributed free of charge. Its project code is licensed under the **MIT License**; see [LICENSE](LICENSE). The same text is packaged in the plugin JAR at `META-INF/LICENSE.txt`.
+
+Bundled libraries retain their own licenses. The plugin JAR includes `META-INF/THIRD-PARTY-NOTICES.txt` and the complete third-party texts under `META-INF/licenses/`, including upstream SSHJ notices and its BCrypt license header. `META-INF/licenses/SOURCES.json` records the exact source URLs or bundled JAR entries used. The existing library JARs remain unmodified. Keep these notices when redistributing the plugin, and update them when dependency versions change.
+
+## Changes in 26.12.001
+
+Replaces the plugin's previous upload/check mark with the **Neon Gate** icon in both light and dark themes. The arrow shows files moving upward into deployment; the cyan-violet gate represents the route from the local project to the server. Marketplace listing text now explains this visual identity. Alternative icon concepts remain in `design/icon-drafts/`. Automatic server comparisons are limited to active mapping folders, run in one cancellable background task, and display counts instead of file paths.
